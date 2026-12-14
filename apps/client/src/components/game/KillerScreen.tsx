@@ -3,6 +3,8 @@ import type { CitizenGroup, GameCommand, KillerView } from '@citykiller/shared';
 import { MOTIVE_DESCRIPTORS, SCARES_PER_NIGHT } from '@citykiller/shared';
 import { FONT, LAYOUT, P } from '@/design/tokens';
 import { GROUP_LABELS, questionText } from '@/lib/labels';
+import { groupArt } from '@/design/groupArt';
+import { GroupPin } from './GroupPin';
 import { moveTargets } from '@/lib/moves';
 import { useRevealTraits } from '@/hooks/useRevealTraits';
 import { GameSheet } from './sheet/GameSheet';
@@ -13,6 +15,10 @@ import { LeftColumn } from './shell/LeftColumn';
 import { KillerFolder, KillerButton, type NightStep } from './shell/KillerFolder';
 import { HintBox } from './shell/ActionRow';
 import { AnswerDialog } from './AnswerDialog';
+import { CitizenIntelProvider } from './CitizenIntel';
+import { killerIntel } from '@/lib/intel';
+import { deskBackground } from '@/design/textures';
+import { NightBlinds } from './shell/NightBlinds';
 
 type NightMode = 'kill' | 'scare';
 
@@ -274,6 +280,7 @@ export function KillerScreen({
           n: '1',
           text: isCityMyTurn ? 'Ваш жетон группы' : 'Жетон детектива',
           state: view.city ? GROUP_LABELS[view.city.group].toUpperCase() : '',
+          img: view.city ? groupArt(view.city.group) : undefined,
           done: isCityMyTurn
         },
         {
@@ -338,7 +345,10 @@ export function KillerScreen({
       ? 'ФАЗА ГОРОДА'
       : 'ЧТО ПРОИСХОДИТ';
 
+  const intelFn = killerIntel(view);
+
   return (
+    <CitizenIntelProvider value={intelFn}>
     <div
       style={{
         position: 'relative',
@@ -346,7 +356,7 @@ export function KillerScreen({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        background: 'linear-gradient(180deg, oklch(0.2 0.012 55), oklch(0.165 0.011 55))',
+        background: deskBackground('oklch(0.2 0.012 55)', 'oklch(0.165 0.011 55)'),
         color: P.ink,
         fontFamily: FONT.sans,
         overflow: 'hidden'
@@ -369,6 +379,9 @@ export function KillerScreen({
           animation: 'ck-lamp 6s ease-in-out infinite'
         }}
       />
+
+      {/* ночью на стол ложится тень жалюзи */}
+      <NightBlinds on={view.phase === 'night'} />
 
       <TopBar
         roomCode={roomCode}
@@ -442,6 +455,7 @@ export function KillerScreen({
             <KillerFolder
               killerCitizen={killerCitizen}
               scared={!!killerPosition?.isScared}
+              motiveId={motive?.id}
               motiveTitle={motive?.title ?? ''}
               motiveDescription={motive?.description ?? ''}
               motiveCandidates={motiveCandidates}
@@ -567,9 +581,13 @@ export function KillerScreen({
                           fontFamily: FONT.mono,
                           fontSize: 10,
                           letterSpacing: '0.1em',
-                          cursor: 'pointer'
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6
                         }}
                       >
+                        <GroupPin group={g} size={18} />
                         {GROUP_LABELS[g].toUpperCase()}
                       </button>
                     ))}
@@ -674,5 +692,6 @@ export function KillerScreen({
         }}
       />
     </div>
+    </CitizenIntelProvider>
   );
 }

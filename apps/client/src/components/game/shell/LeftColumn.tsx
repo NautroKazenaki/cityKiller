@@ -1,6 +1,9 @@
+import { useRef } from 'react';
 import type { GameLogEntry, GamePhase, PlayerRole } from '@citykiller/shared';
+import { useTypewriter } from '@/hooks/useTypewriter';
 import { FONT, P } from '@/design/tokens';
 import { Panel } from './Panel';
+import { UNKNOWN_PORTRAIT } from '@/design/portraits';
 
 interface LeftColumnProps {
   role: PlayerRole;
@@ -89,6 +92,10 @@ export function LeftColumn({
   const opponentRole: PlayerRole = role === 'detective' ? 'killer' : 'detective';
   const active = activeRole(phase);
   const entries = [...log].reverse();
+  // записи, пришедшие при открытии партии, не печатаются заново — только новые
+  const firstSeq = useRef<number | null>(null);
+  if (firstSeq.current === null) firstSeq.current = log.length ? Math.max(...log.map(e => e.seq)) : -1;
+  const newestSeq = entries[0]?.seq;
 
   const rows = [
     { role, name: myName, you: true, connected: true },
@@ -136,6 +143,20 @@ export function LeftColumn({
                   justifyContent: 'center'
                 }}
               >
+                {/* убийца — человек без лица: силуэт «неизвестный» вместо буквы */}
+                {r.role === 'killer' && UNKNOWN_PORTRAIT ? (
+                  <span
+                    aria-hidden
+                    style={{ position: 'absolute', inset: 0, borderRadius: 9999, overflow: 'hidden' }}
+                  >
+                    <img
+                      src={UNKNOWN_PORTRAIT}
+                      alt=""
+                      draggable={false}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 20%', display: 'block' }}
+                    />
+                  </span>
+                ) : (
                 <span
                   style={{
                     fontFamily: FONT.display,
@@ -146,6 +167,7 @@ export function LeftColumn({
                 >
                   {look.mono}
                 </span>
+                )}
                 {isActive && (
                   <span
                     style={{
@@ -241,7 +263,7 @@ export function LeftColumn({
       </Panel>
 
       <Panel
-        title="ПОЛИЦЕЙСКАЯ СВОДКА"
+        title="ТЕЛЕТАЙП · ПОЛИЦЕЙСКАЯ СВОДКА"
         aside={
           <span style={{ fontFamily: FONT.mono, fontSize: 10, color: 'oklch(0.5 0.014 80)' }}>
             {log.length}
@@ -252,6 +274,7 @@ export function LeftColumn({
       >
         {entries.map(entry => {
           const look = logAccent(entry);
+          const fresh = entry.seq > (firstSeq.current ?? -1);
           return (
             <div
               key={entry.seq}
@@ -260,7 +283,8 @@ export function LeftColumn({
                 gap: 10,
                 padding: '7px 13px',
                 borderLeft: `2px solid ${look.accent}`,
-                background: look.bg
+                background: look.bg,
+                animation: fresh ? 'ck-teletype 2.4s ease-out' : undefined
               }}
             >
               <span
@@ -269,16 +293,49 @@ export function LeftColumn({
                   fontSize: 10,
                   color: 'oklch(0.52 0.014 80)',
                   flexShrink: 0,
-                  paddingTop: 1
+                  paddingTop: 1.5
                 }}
               >
                 {String(entry.turnNumber).padStart(2, '0')}
               </span>
-              <span style={{ fontSize: 12.5, lineHeight: 1.45, color: look.fg }}>{entry.message}</span>
+              <span
+                style={{
+                  fontFamily: FONT.mono,
+                  fontSize: 11.5,
+                  lineHeight: 1.5,
+                  letterSpacing: '0.01em',
+                  color: look.fg
+                }}
+              >
+                {fresh && entry.seq === newestSeq ? <TeletypeLine text={entry.message} /> : entry.message}
+              </span>
             </div>
           );
         })}
+        {/* конец ленты: телетайп ждёт следующую сводку */}
+        <div
+          style={{
+            padding: '9px 13px 12px 36px',
+            fontFamily: FONT.mono,
+            fontSize: 10,
+            letterSpacing: '0.18em',
+            color: 'oklch(0.42 0.014 80)'
+          }}
+        >
+          — НАЧАЛО ЛЕНТЫ —
+        </div>
       </Panel>
     </div>
+  );
+}
+
+/** Свежая строка сводки печатается телетайпом — без звука, чтобы не спорить с допросом */
+function TeletypeLine({ text }: { text: string }) {
+  const { shown, done } = useTypewriter(text, { cps: 70, sound: false });
+  return (
+    <>
+      {shown}
+      {!done && <span style={{ opacity: 0.6 }}>▌</span>}
+    </>
   );
 }

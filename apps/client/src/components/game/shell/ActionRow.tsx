@@ -9,6 +9,8 @@ export interface ActionSpec {
   title: string;
   desc: string;
   icon: IconName;
+  /** Растровая эмблема вместо векторной иконки (значок группы) */
+  img?: string;
   hotkey?: string;
   tone: ActionTone;
   onClick?: () => void;
@@ -96,7 +98,26 @@ export function ActionRow({ action }: { action: ActionSpec }) {
         boxShadow: t.shadow
       }}
     >
-      <Icon name={action.icon} color={t.iconFg} size={18} />
+      {action.img ? (
+        <img
+          src={action.img}
+          alt=""
+          aria-hidden
+          draggable={false}
+          style={{
+            width: 26,
+            height: 26,
+            margin: '-4px -2px',
+            objectFit: 'contain',
+            flexShrink: 0,
+            filter: disabled
+              ? 'grayscale(.5) brightness(.75) drop-shadow(0 1px 1px rgba(0,0,0,.5))'
+              : 'drop-shadow(0 1px 1px rgba(0,0,0,.5))'
+          }}
+        />
+      ) : (
+        <Icon name={action.icon} color={t.iconFg} size={18} />
+      )}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: t.titleFg }}>
           {action.title}

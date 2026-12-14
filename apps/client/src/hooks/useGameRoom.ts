@@ -25,6 +25,10 @@ export interface GameRoom {
   actionError: string | null;
   clearActionError: () => void;
   sendCommand: (command: GameCommand) => Promise<boolean>;
+  /** Сервер подтвердил вход в комнату хотя бы раз */
+  joined: boolean;
+  /** Сокет сейчас на связи */
+  online: boolean;
 }
 
 export function useGameRoom(roomCode: string): GameRoom {
@@ -33,6 +37,8 @@ export function useGameRoom(roomCode: string): GameRoom {
   const [view, setView] = useState<GameView | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [joined, setJoined] = useState(false);
+  const [online, setOnline] = useState(() => getSocket().connected);
 
   useEffect(() => {
     if (!session) return;
@@ -40,8 +46,13 @@ export function useGameRoom(roomCode: string): GameRoom {
 
     const onRoomUpdate = (info: RoomInfo) => setRoomInfo(info);
     const onGameState = (state: GameView) => setView(state);
+    const onConnect = () => setOnline(true);
+    const onDisconnect = () => setOnline(false);
     socket.on('room:update', onRoomUpdate);
     socket.on('game:state', onGameState);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onDisconnect);
 
     const rejoin = async () => {
       const result = await emitWithAck<{ ok: boolean; error?: string; role?: PlayerRole }>(
@@ -52,6 +63,7 @@ export function useGameRoom(roomCode: string): GameRoom {
         setConnectionError(result.error ?? 'Не удалось подключиться к комнате');
       } else {
         setConnectionError(null);
+        setJoined(true);
       }
     };
 
@@ -62,6 +74,9 @@ export function useGameRoom(roomCode: string): GameRoom {
       socket.off('room:update', onRoomUpdate);
       socket.off('game:state', onGameState);
       socket.off('connect', rejoin);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onDisconnect);
     };
   }, [session]);
 
@@ -90,6 +105,8 @@ export function useGameRoom(roomCode: string): GameRoom {
     connectionError,
     actionError,
     clearActionError: useCallback(() => setActionError(null), []),
-    sendCommand
+    sendCommand,
+    joined,
+    online
   };
 }

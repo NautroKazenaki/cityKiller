@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Citizen } from '@citykiller/shared';
 import { FONT, P, SHADOW } from '@/design/tokens';
 import { GROUP_CHIT, groupFill, groupRing, monogram } from '@/design/city';
 import { HEIGHT_SHORT } from '@/lib/labels';
+import { portraitUrl } from '@/design/portraits';
+import { play } from '@/lib/sound';
+import { CitizenHoverCard } from '../CitizenIntel';
 
 /** Ночные метки убийцы: жертва, испуг, собственная личность */
 export type ChitMarker = 'victim' | 'scare' | 'self';
@@ -22,6 +25,8 @@ interface ChitProps {
   /** Регистрация узла для FLIP-переезда между районами */
   register?: (el: HTMLElement | null) => void;
   onClick?: () => void;
+  /** Клик вне режима выбора: открыть досье (клик уходит и в район — выбор района не ломается) */
+  onInspect?: () => void;
 }
 
 const MARKERS: Record<
@@ -64,9 +69,20 @@ export function Chit({
   marker = null,
   reveal = false,
   register,
-  onClick
+  onClick,
+  onInspect
 }: ChitProps) {
   const [hover, setHover] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  // стабильный ref-колбэк: инлайновый пересоздавался на каждой отрисовке, и карточка
+  // по наведению в момент расчёта позиции видела пустую ссылку на жетон
+  const registerRef = useRef(register);
+  registerRef.current = register;
+  const setNode = useCallback((el: HTMLDivElement | null) => {
+    ref.current = el;
+    registerRef.current?.(el);
+  }, []);
+  const photo = portraitUrl(citizen.id);
   // Крупнее прежнего (52/46): на маленьком жетоне подпись группы была нечитаемой
   const size = big ? 58 : 52;
   const ring = groupRing(citizen.group);
@@ -74,17 +90,22 @@ export function Chit({
 
   return (
     <div
-      ref={register}
-      title={`${citizen.job} · ${GROUP_CHIT[citizen.group]}${scared ? ' · запуган' : ''}`}
+      ref={setNode}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={
         selectable && onClick
           ? e => {
               e.stopPropagation();
+              play('tick');
               onClick();
             }
-          : undefined
+          : onInspect
+            ? () => {
+                play('paper');
+                onInspect();
+              }
+            : undefined
       }
       style={{
         position: 'relative',
@@ -98,10 +119,12 @@ export function Chit({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        cursor: selectable ? 'pointer' : 'default',
+        cursor: selectable || onInspect ? 'pointer' : 'default',
         flexShrink: 0,
         transition: 'transform .18s ease',
-        transform: pending ? 'translateY(-3px)' : 'none'
+        // жетон чуть приподнимается под рукой — как картонка на столе
+        transform: pending ? 'translateY(-3px)' : hover ? 'translateY(-2px)' : 'none',
+        overflow: 'visible'
       }}
     >
       {reveal ? (
@@ -131,6 +154,44 @@ export function Chit({
             }}
           >
             {citizen.size}·{HEIGHT_SHORT[citizen.height].replace('.', '')}
+          </span>
+        </>
+      ) : photo ? (
+        <>
+          <img
+            src={photo}
+            alt=""
+            draggable={false}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              borderRadius: 9999,
+              objectFit: 'cover',
+              objectPosition: '50% 28%',
+              filter: 'sepia(.35) saturate(.8) contrast(1.05)'
+            }}
+          />
+          <span
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: -8,
+              transform: 'translateX(-50%)',
+              padding: '1px 4px',
+              borderRadius: 2,
+              background: P.paper,
+              border: `1px solid ${ring}`,
+              fontFamily: FONT.mono,
+              fontSize: 8.5,
+              fontWeight: 600,
+              lineHeight: 1.2,
+              color: 'oklch(0.32 0.03 60)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {GROUP_CHIT[citizen.group]}
           </span>
         </>
       ) : (
@@ -227,53 +288,8 @@ export function Chit({
         </>
       )}
 
-      {/* Характеристики по наведению — чтобы не прокликивать каждого жителя */}
-      {hover && (
-        <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: size + 12,
-            transform: 'translateX(-50%)',
-            zIndex: 30,
-            pointerEvents: 'none',
-            background: P.paper,
-            border: '1px solid oklch(0.45 0.03 60)',
-            borderRadius: 2,
-            padding: '7px 10px',
-            boxShadow: '0 10px 22px -8px rgba(0,0,0,.8)',
-            whiteSpace: 'nowrap',
-            textAlign: 'center'
-          }}
-        >
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: P.paperInk, lineHeight: 1.2 }}>
-            {citizen.job}
-          </div>
-          <div
-            style={{
-              fontFamily: FONT.mono,
-              fontSize: 10,
-              color: 'oklch(0.42 0.03 55)',
-              marginTop: 3
-            }}
-          >
-            {citizen.sex === 'male' ? '♂' : '♀'} · {citizen.age} · {citizen.size} ·{' '}
-            {HEIGHT_SHORT[citizen.height]}
-          </div>
-          <div
-            style={{
-              fontFamily: FONT.mono,
-              fontSize: 9,
-              letterSpacing: '0.12em',
-              color: 'oklch(0.5 0.03 55)',
-              marginTop: 2
-            }}
-          >
-            {GROUP_CHIT[citizen.group]}
-            {scared ? ' · ЗАПУГАН' : ''}
-          </div>
-        </div>
-      )}
+      {/* Учётная карточка по наведению — в слое сцены, край карты её не режет */}
+      {hover && <CitizenHoverCard citizen={citizen} anchor={ref} scared={scared} />}
 
       {/* Жетон полиции */}
       {token && (

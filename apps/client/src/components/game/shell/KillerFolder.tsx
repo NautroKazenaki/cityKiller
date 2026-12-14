@@ -3,17 +3,22 @@ import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
 import { groupRing, monogram } from '@/design/city';
 import { GROUP_LABELS, HEIGHT_SHORT } from '@/lib/labels';
 import { Icon } from '../sheet/Icon';
+import { leatherBackground } from '@/design/textures';
+import { motiveArt } from '@/design/motiveArt';
 
 export interface NightStep {
   n: string;
   text: string;
   state: string;
   done: boolean;
+  /** Эмблема рядом с состоянием шага (жетон группы) */
+  img?: string;
 }
 
 interface KillerFolderProps {
   killerCitizen: Citizen;
   scared: boolean;
+  motiveId?: string;
   motiveTitle: string;
   motiveDescription: string;
   /** Все кандидаты, среди которых детектив ищет настоящий мотив */
@@ -35,6 +40,7 @@ interface KillerFolderProps {
 export function KillerFolder({
   killerCitizen,
   scared,
+  motiveId,
   motiveTitle,
   motiveDescription,
   motiveCandidates,
@@ -48,7 +54,7 @@ export function KillerFolder({
   return (
     <div
       style={{
-        background: 'oklch(0.225 0.013 55)',
+        background: leatherBackground(),
         border: '1px solid oklch(0.36 0.06 27)',
         borderRadius: RADIUS.panel,
         overflow: 'hidden',
@@ -180,9 +186,30 @@ export function KillerFolder({
               padding: '11px 13px',
               borderRadius: 4,
               background: 'oklch(0.26 0.04 27 / .55)',
-              border: '1px solid oklch(0.42 0.09 27)'
+              border: '1px solid oklch(0.42 0.09 27)',
+              position: 'relative',
+              overflow: 'hidden'
             }}
           >
+            {/* pulp-обложка мотива справа, растворяется к тексту */}
+            {motiveArt(motiveId ?? '') && (
+              <div
+                aria-hidden
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '42%',
+                  background: `url(${motiveArt(motiveId ?? '')}) center 30% / cover no-repeat`,
+                  WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 65%)',
+                  maskImage: 'linear-gradient(90deg, transparent, #000 65%)',
+                  opacity: 0.9,
+                  pointerEvents: 'none'
+                }}
+              />
+            )}
+            <div style={{ position: 'relative', maxWidth: motiveArt(motiveId ?? '') ? '64%' : undefined }}>
             <div
               style={{
                 fontFamily: FONT.display,
@@ -198,6 +225,7 @@ export function KillerFolder({
             <p style={{ margin: '5px 0 0', fontSize: 12.5, lineHeight: 1.5, color: 'oklch(0.78 0.03 30)' }}>
               {motiveDescription}
             </p>
+            </div>
           </div>
         </div>
 
@@ -403,6 +431,21 @@ export function KillerFolder({
                 <span style={{ flex: 1, fontSize: 13, color: s.done ? 'oklch(0.9 0.03 30)' : P.ink }}>
                   {s.text}
                 </span>
+                {s.img && (
+                  <img
+                    src={s.img}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      margin: '-4px -4px -4px 0',
+                      objectFit: 'contain',
+                      filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.5))'
+                    }}
+                  />
+                )}
                 <span
                   style={{
                     fontFamily: FONT.mono,

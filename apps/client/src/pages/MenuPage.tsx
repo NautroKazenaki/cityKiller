@@ -18,6 +18,8 @@ import { emitWithAck, SERVER_URL } from '@/lib/socket';
 import { saveSession } from '@/lib/session';
 import { FONT, ICON, P } from '@/design/tokens';
 import { Icon } from '@/components/game/sheet/Icon';
+import { TEX, deskBackground, leatherBackground } from '@/design/textures';
+import { MENU_ART } from '@/design/menuArt';
 
 interface RoomAck {
   ok: boolean;
@@ -45,6 +47,7 @@ const ROLES = [
   {
     role: 'detective' as const,
     title: 'Детектив',
+    art: MENU_ART.detective,
     desc: 'Допросы, жетоны, дедукция. Найти убийцу и мотив за пять ночей.',
     icon: ICON.eye,
     accent: 'oklch(0.62 0.12 250)',
@@ -59,6 +62,7 @@ const ROLES = [
   {
     role: 'killer' as const,
     title: 'Убийца',
+    art: MENU_ART.killer,
     desc: 'Пугать, лгать и убивать по своему мотиву. Пять жертв — победа.',
     icon: KNIFE,
     accent: 'oklch(0.58 0.16 27)',
@@ -232,18 +236,37 @@ export function MenuPage() {
         width: '100vw',
         height: '100vh',
         overflowY: 'auto',
-        background: 'linear-gradient(180deg, oklch(0.2 0.012 55), oklch(0.155 0.011 55))',
+        // ключевой арт: детектив под фонарём справа, левая тёмная треть — под папку дела
+        background: MENU_ART.hero
+          ? `linear-gradient(90deg, oklch(0.12 0.01 55 / .94) 0%, oklch(0.12 0.01 55 / .78) 36%, oklch(0.12 0.01 55 / .2) 66%, oklch(0.12 0.01 55 / 0) 82%), url(${MENU_ART.hero}) right center / cover no-repeat, oklch(0.155 0.011 55)`
+          : deskBackground(),
         fontFamily: FONT.sans,
         color: P.ink,
         display: 'flex',
         alignItems: 'flex-start',
-        justifyContent: 'center',
+        justifyContent: MENU_ART.hero ? 'flex-start' : 'center',
         padding: 28,
+        paddingLeft: MENU_ART.hero ? 'max(28px, 4.5vw)' : 28,
         boxSizing: 'border-box'
       }}
     >
-      <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', gap: 46, alignItems: 'flex-start', marginTop: 34 }}>
         {/* ===== ОБЛОЖКА ДЕЛА ===== */}
+        {/* под тёмным листом — раскрытая картонная папка: язычок сверху, края и скрепка по бокам */}
+        <div style={{ position: 'relative', flexShrink: 0 }}>
+        {TEX.folder && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              inset: '-52px -26px -30px -30px',
+              background: `url(${TEX.folder}) center / 100% 100% no-repeat`,
+              transform: 'rotate(1.4deg)',
+              filter: 'brightness(.8) saturate(.9) drop-shadow(0 28px 36px rgba(0,0,0,.65))',
+              pointerEvents: 'none'
+            }}
+          />
+        )}
         <div
           style={{
             width: 512,
@@ -347,9 +370,31 @@ export function MenuPage() {
                     background: on ? r.onBg : 'transparent',
                     cursor: 'pointer',
                     textAlign: 'left',
-                    boxShadow: on ? r.onShadow : 'none'
+                    boxShadow: on ? r.onShadow : 'none',
+                    position: 'relative',
+                    overflow: 'hidden'
                   }}
                 >
+                  {/* иллюстрация роли справа, растворяется к тексту */}
+                  {r.art && (
+                    <div
+                      aria-hidden
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        width: '46%',
+                        background: `url(${r.art}) center / cover no-repeat`,
+                        WebkitMaskImage: 'linear-gradient(90deg, transparent 10%, #000 72%)',
+                        maskImage: 'linear-gradient(90deg, transparent 10%, #000 72%)',
+                        opacity: on ? 0.9 : 0.4,
+                        filter: on ? 'none' : 'grayscale(.6)',
+                        transition: 'opacity .18s ease, filter .18s ease',
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       width: 44,
@@ -365,7 +410,7 @@ export function MenuPage() {
                   >
                     <Icon path={r.icon} color={r.accent} size={22} width={2} />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ flex: 1, minWidth: 0, maxWidth: r.art ? 232 : undefined, position: 'relative' }}>
                     <div
                       style={{
                         fontFamily: FONT.display,
@@ -657,6 +702,7 @@ export function MenuPage() {
             <span>4 × 4 КВАРТАЛА · 20 ЖИТЕЛЕЙ</span>
           </div>
         </div>
+        </div>
 
         {/* ===== ПРАВИЛА / АРХИВ ДЕЛ ===== */}
         <div
@@ -667,7 +713,7 @@ export function MenuPage() {
             height: 660,
             flexShrink: 0,
             borderRadius: 6,
-            background: 'oklch(0.225 0.013 55)',
+            background: leatherBackground(),
             border: '1px solid oklch(0.3 0.015 55)',
             boxShadow: '0 1px 0 oklch(0.4 0.02 55 / .22) inset, 0 10px 24px -12px rgba(0,0,0,.7)',
             display: 'flex',

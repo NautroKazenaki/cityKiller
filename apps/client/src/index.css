@@ -131,6 +131,101 @@ h3 {
   }
 }
 
+/* Утренняя газета: прилетает с вращением, как в кино, и ложится на стол чуть наискосок */
+@keyframes ck-news {
+  from {
+    opacity: 0;
+    transform: rotate(-380deg) scale(0.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-1.6deg) scale(1);
+  }
+}
+
+/* Красный карандаш убийцы обводит заголовок */
+@keyframes ck-pencil {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Листок с ответом падает на стол */
+@keyframes ck-slip {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-0.8deg);
+  }
+}
+
+/* Появление без сдвига — для элементов, которые сами держат позицию через transform */
+@keyframes ck-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Каретка машинки на экране связи */
+@keyframes ck-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Строка телетайпа: свежая запись подсвечена и гаснет */
+@keyframes ck-teletype {
+  from {
+    background-color: oklch(0.72 0.12 78 / 0.16);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Перебивка фазы: затемнение → кадр → затемнение, 1,2 с */
+@keyframes ck-cut {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Кадр перебивки медленно наезжает */
+@keyframes ck-cut-push {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Реквизит стола в кабинете: только там, где по бокам есть пустая столешница */
+.ck-desk-props {
+  display: none;
+}
+@media (min-width: 1500px) {
+  .ck-desk-props {
+    display: block;
+  }
+}
+
 /* Правило 09: всё движение отключается при prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *,
