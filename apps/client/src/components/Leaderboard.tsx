@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { FONT, P } from '@/design/tokens';
 import { SERVER_URL } from '@/lib/socket';
+import { PROFILE_ART } from '@/design/profileArt';
+import { PROPS } from '@/design/propsArt';
 
 interface Entry {
   name: string;
@@ -49,7 +51,21 @@ function Board({
 }) {
   return (
     <div>
-      <div style={{ fontFamily: FONT.mono, fontSize: 10, letterSpacing: '0.22em', color: P.gold, marginBottom: 8 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+          fontFamily: FONT.mono,
+          fontSize: 10,
+          letterSpacing: '0.22em',
+          color: P.gold,
+          marginBottom: 8
+        }}
+      >
+        {PROFILE_ART.cork && PROPS.pushpin && (
+          <img src={PROPS.pushpin} alt="" aria-hidden draggable={false} style={{ width: 13, height: 'auto', transform: 'rotate(-8deg)' }} />
+        )}
         {title}
       </div>
       {entries.length === 0 ? (
@@ -178,7 +194,22 @@ export function Leaderboard({ me, enabled = true }: { me: string | null; enabled
   }
   const { detectives, killers, minGames } = board.data;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 18,
+        // доска разыскиваемых: пробка под тёмной лакировкой, строки — карточки поверх
+        ...(PROFILE_ART.cork
+          ? {
+              padding: '16px 14px',
+              borderRadius: 4,
+              background: `linear-gradient(oklch(0.18 0.02 50 / .5), oklch(0.18 0.02 50 / .62)), url(${PROFILE_ART.cork}) 0 0 / 320px 320px`,
+              boxShadow: 'inset 0 0 0 5px oklch(0.3 0.03 55), inset 0 0 18px 6px rgba(0,0,0,.5)'
+            }
+          : {})
+      }}
+    >
       <Board title="ТОП-5 ДЕТЕКТИВОВ" entries={detectives} me={me} minGames={minGames} />
       <Board title="ТОП-5 УБИЙЦ" entries={killers} me={me} minGames={minGames} />
       <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: INK.muted }}>

@@ -104,7 +104,9 @@ function GameContent() {
             label: 'УБИЙЦА',
             named: accusation.job,
             actual: `${killerCitizen.job} · ${GROUP_LABELS[killerCitizen.group]}`,
-            correct: accusation.jobCorrect
+            correct: accusation.jobCorrect,
+            namedCitizen: view.citizens.find(c => c.job === accusation.job),
+            actualCitizen: killerCitizen
           },
           {
             label: 'МОТИВ',
@@ -190,6 +192,7 @@ function GameContent() {
         roomCode={room.session.roomCode}
         turnNumber={room.view.turnNumber}
         rows={finalRows}
+        killer={killerCitizen}
         onMenu={toMenu}
       />
       <MorningPaper view={room.view} />

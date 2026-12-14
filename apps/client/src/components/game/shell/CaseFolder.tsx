@@ -1,8 +1,9 @@
-import type { Citizen, CitizenPosition } from '@citykiller/shared';
+import type { Citizen, CitizenGroup, CitizenPosition } from '@citykiller/shared';
 import { MAX_CITIZENS_PER_DISTRICT } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
 import { districtTitle } from '@/design/city';
 import { Portrait } from '../Portrait';
+import { GroupPin } from '../GroupPin';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
 import { ActionRow, type ActionSpec } from './ActionRow';
 import { leatherBackground } from '@/design/textures';
@@ -21,7 +22,7 @@ export interface CitizenState {
 interface CaseFolderProps {
   district: { x: number; y: number } | null;
   /** Бейджи рядом с названием района */
-  badges: Array<{ label: string; tone: 'plain' | 'police' | 'blood' }>;
+  badges: Array<{ label: string; tone: 'plain' | 'police' | 'blood'; group?: CitizenGroup }>;
   citizens: CitizenState[];
   actionsTitle: string;
   actions: ActionSpec[];
@@ -116,9 +117,13 @@ export function CaseFolder({
                     borderRadius: 2,
                     background: tone.bg,
                     color: tone.fg,
-                    whiteSpace: 'nowrap'
+                    whiteSpace: 'nowrap',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
                   }}
                 >
+                  {b.group && <GroupPin group={b.group} size={15} style={{ margin: '-3px 0' }} />}
                   {b.label}
                 </span>
               );

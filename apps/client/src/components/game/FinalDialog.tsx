@@ -1,5 +1,8 @@
+import type { Citizen } from '@citykiller/shared';
 import { FONT, SHADOW } from '@/design/tokens';
+import { Portrait } from './Portrait';
 import { paperGrain } from '@/design/textures';
+import { STAMP, inkGrunge } from '@/design/stampArt';
 
 export interface FinalRow {
   label: string;
@@ -14,6 +17,9 @@ export interface VerdictRow {
   named: string;
   actual: string;
   correct: boolean;
+  /** Жители за версиями — маленькое фото рядом с профессией */
+  namedCitizen?: Citizen;
+  actualCitizen?: Citizen;
 }
 
 interface FinalDialogProps {
@@ -26,6 +32,8 @@ interface FinalDialogProps {
   roomCode: string;
   turnNumber: number;
   rows: FinalRow[];
+  /** Раскрытый убийца — его снимок из архива идёт в шапку дела */
+  killer?: Citizen;
   onMenu: () => void;
 }
 
@@ -58,6 +66,7 @@ function VerdictLine({ row }: { row: VerdictRow }) {
           textDecorationThickness: 1.5
         }}
       >
+        {row.namedCitizen && <MiniFace citizen={row.namedCitizen} crossed={!row.correct} />}
         {row.named}
         <span
           style={{
@@ -73,9 +82,120 @@ function VerdictLine({ row }: { row: VerdictRow }) {
         </span>
       </span>
       <span style={{ fontSize: 14, lineHeight: 1.35, fontWeight: 600, color: TONE_FG.ink }}>
+        {row.actualCitizen && <MiniFace citizen={row.actualCitizen} />}
         {row.actual}
       </span>
     </>
+  );
+}
+
+function MiniFace({ citizen, crossed = false }: { citizen: Citizen; crossed?: boolean }) {
+  return (
+    <Portrait
+      citizen={citizen}
+      size={26}
+      ring={1.5}
+      dead={crossed}
+      style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: 7, marginTop: -3 }}
+    />
+  );
+}
+
+/**
+ * Снимок убийцы из полицейского архива: отпечаток с белыми полями, ростовая
+ * линейка поверх фона и табличка с номером дела в руках.
+ */
+function Mugshot({ citizen, roomCode }: { citizen: Citizen; roomCode: string }) {
+  return (
+    <div
+      style={{
+        flexShrink: 0,
+        width: 132,
+        padding: '6px 6px 0',
+        background: 'oklch(0.97 0.01 85)',
+        transform: 'rotate(2.2deg)',
+        boxShadow: '0 10px 18px -8px rgba(0,0,0,.55)',
+        position: 'relative'
+      }}
+    >
+      <div style={{ position: 'relative' }}>
+        <Portrait citizen={citizen} size={120} shape="photo" ring={0} />
+        {/* ростовая линейка: риски слева и тонкие линии через весь кадр */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background:
+              'repeating-linear-gradient(180deg, oklch(0.95 0.01 85 / .22) 0 1px, transparent 1px 15px)',
+            mixBlendMode: 'screen'
+          }}
+        />
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 9,
+            pointerEvents: 'none',
+            background:
+              'repeating-linear-gradient(180deg, oklch(0.97 0.01 85 / .8) 0 1.5px, transparent 1.5px 15px)'
+          }}
+        />
+      </div>
+      {/* табличка арестованного */}
+      <div
+        style={{
+          margin: '-22px 14px 0',
+          position: 'relative',
+          padding: '4px 6px 5px',
+          background: 'oklch(0.2 0.01 60)',
+          border: '1px solid oklch(0.45 0.01 60)',
+          textAlign: 'center'
+        }}
+      >
+        <div
+          style={{
+            fontFamily: FONT.mono,
+            fontSize: 7.5,
+            letterSpacing: '0.16em',
+            color: 'oklch(0.75 0.01 80)'
+          }}
+        >
+          ДЕЛО {roomCode}
+        </div>
+        <div
+          style={{
+            fontFamily: FONT.display,
+            fontSize: 13,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            lineHeight: 1.05,
+            color: 'oklch(0.95 0.01 85)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {citizen.job}
+        </div>
+      </div>
+      <div
+        style={{
+          fontFamily: FONT.mono,
+          fontSize: 8,
+          letterSpacing: '0.18em',
+          color: 'oklch(0.45 0.02 60)',
+          textAlign: 'center',
+          padding: '5px 0 6px'
+        }}
+      >
+        УБИЙЦА
+      </div>
+    </div>
   );
 }
 
@@ -91,9 +211,12 @@ export function FinalDialog({
   roomCode,
   turnNumber,
   rows,
+  killer,
   onMenu
 }: FinalDialogProps) {
   if (!open) return null;
+
+  const stampInk = solved ? 'oklch(0.42 0.14 150)' : 'oklch(0.45 0.17 27)';
 
   return (
     <div
@@ -113,7 +236,7 @@ export function FinalDialog({
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: verdict && verdict.length > 0 ? 580 : 460,
+          maxWidth: verdict && verdict.length > 0 ? 600 : killer ? 540 : 460,
           maxHeight: 'calc(var(--stage-h, 100vh) - 48px)',
           overflowY: 'auto',
           background: 'oklch(0.91 0.024 84)',
@@ -123,27 +246,70 @@ export function FinalDialog({
           boxShadow: '0 26px 54px -16px rgba(0,0,0,.85)'
         }}
       >
-        {/* штамп */}
-        <div
-          style={{
-            position: 'absolute',
-            right: -14,
-            top: 26,
-            transform: 'rotate(9deg)',
-            border: `4px solid ${solved ? 'oklch(0.42 0.14 150)' : 'oklch(0.45 0.17 27)'}`,
-            color: solved ? 'oklch(0.38 0.14 150)' : 'oklch(0.42 0.17 27)',
-            fontFamily: FONT.display,
-            fontSize: 38,
-            fontWeight: 800,
-            letterSpacing: '0.1em',
-            padding: '5px 18px',
-            borderRadius: 3,
-            background: 'oklch(0.91 0.024 84 / .7)'
-          }}
-        >
-          {solved ? 'РАСКРЫТО' : 'ВИСЯК'}
-        </div>
+        {/* штамп: резиновая рамка и «плохо пропечатанное» слово; без арта — рамка CSS */}
+        {STAMP.frame ? (
+          <div
+            style={{
+              position: 'absolute',
+              right: -14,
+              top: killer ? 178 : 22,
+              transform: 'rotate(9deg)',
+              zIndex: 2,
+              padding: '14px 30px 12px',
+              mixBlendMode: 'multiply',
+              opacity: 0.92,
+              color: stampInk
+            }}
+          >
+            <div
+              aria-hidden
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: stampInk,
+                WebkitMask: `url(${STAMP.frame}) center / 100% 100% no-repeat`,
+                mask: `url(${STAMP.frame}) center / 100% 100% no-repeat`
+              }}
+            />
+            <div
+              style={{
+                position: 'relative',
+                fontFamily: FONT.display,
+                fontSize: 38,
+                fontWeight: 800,
+                letterSpacing: '0.1em',
+                lineHeight: 1,
+                ...inkGrunge(220)
+              }}
+            >
+              {solved ? 'РАСКРЫТО' : 'ВИСЯК'}
+            </div>
+          </div>
+        ) : (
+          <div
+            style={{
+              position: 'absolute',
+              right: -14,
+              top: killer ? 182 : 26,
+              transform: 'rotate(9deg)',
+              zIndex: 2,
+              border: `4px solid ${solved ? 'oklch(0.42 0.14 150)' : 'oklch(0.45 0.17 27)'}`,
+              color: solved ? 'oklch(0.38 0.14 150)' : 'oklch(0.42 0.17 27)',
+              fontFamily: FONT.display,
+              fontSize: 38,
+              fontWeight: 800,
+              letterSpacing: '0.1em',
+              padding: '5px 18px',
+              borderRadius: 3,
+              background: 'oklch(0.91 0.024 84 / .7)'
+            }}
+          >
+            {solved ? 'РАСКРЫТО' : 'ВИСЯК'}
+          </div>
+        )}
 
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 18 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{
             fontFamily: FONT.mono,
@@ -164,11 +330,16 @@ export function FinalDialog({
             fontWeight: 800,
             textTransform: 'uppercase',
             lineHeight: 0.9,
-            color: 'oklch(0.24 0.02 60)'
+            color: 'oklch(0.24 0.02 60)',
+            // типографская краска легла неровно
+            ...inkGrunge(300)
           }}
         >
           {solved ? 'Дело раскрыто' : 'Убийца ушёл'}
         </h3>
+        </div>
+        {killer && <Mugshot citizen={killer} roomCode={roomCode} />}
+        </div>
 
         <div style={{ height: 1, background: 'oklch(0.5 0.03 55 / .4)', margin: '20px 0' }} />
 

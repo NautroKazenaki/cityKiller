@@ -3,6 +3,8 @@ import type { CitizenGroup, GameCommand, KillerView } from '@citykiller/shared';
 import { MOTIVE_DESCRIPTORS, SCARES_PER_NIGHT } from '@citykiller/shared';
 import { FONT, LAYOUT, P } from '@/design/tokens';
 import { GROUP_LABELS, questionText } from '@/lib/labels';
+import { groupArt } from '@/design/groupArt';
+import { GroupPin } from './GroupPin';
 import { moveTargets } from '@/lib/moves';
 import { useRevealTraits } from '@/hooks/useRevealTraits';
 import { GameSheet } from './sheet/GameSheet';
@@ -278,6 +280,7 @@ export function KillerScreen({
           n: '1',
           text: isCityMyTurn ? 'Ваш жетон группы' : 'Жетон детектива',
           state: view.city ? GROUP_LABELS[view.city.group].toUpperCase() : '',
+          img: view.city ? groupArt(view.city.group) : undefined,
           done: isCityMyTurn
         },
         {
@@ -578,9 +581,13 @@ export function KillerScreen({
                           fontFamily: FONT.mono,
                           fontSize: 10,
                           letterSpacing: '0.1em',
-                          cursor: 'pointer'
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6
                         }}
                       >
+                        <GroupPin group={g} size={18} />
                         {GROUP_LABELS[g].toUpperCase()}
                       </button>
                     ))}

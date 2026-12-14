@@ -10,6 +10,8 @@ import { MAX_CITIZENS_PER_DISTRICT, getNeighbors } from '@citykiller/shared';
 import { FONT, LAYOUT, P } from '@/design/tokens';
 import { districtTitle } from '@/design/city';
 import { GROUP_LABELS, districtName } from '@/lib/labels';
+import { groupArt } from '@/design/groupArt';
+import { GroupPin } from './GroupPin';
 import { EMPTY_FILTER, deduce, type SuspectFilter } from '@/lib/deduction';
 import { moveTargets } from '@/lib/moves';
 import { useRevealTraits } from '@/hooks/useRevealTraits';
@@ -432,13 +434,15 @@ export function DetectiveScreen({
     };
   }
 
-  const badges: Array<{ label: string; tone: 'plain' | 'police' | 'blood' }> = [];
+  const badges: Array<{ label: string; tone: 'plain' | 'police' | 'blood'; group?: CitizenGroup }> =
+    [];
   if (view.phase === 'city' && view.city) {
     badges.push({
       label: `${view.city.stage === 'detective' ? 'ВАШ ЖЕТОН' : 'ЖЕТОН УБИЙЦЫ'}: ${GROUP_LABELS[
         view.city.group
       ].toUpperCase()}`,
-      tone: view.city.stage === 'detective' ? 'police' : 'blood'
+      tone: view.city.stage === 'detective' ? 'police' : 'blood',
+      group: view.city.group
     });
   }
   if (selected) {
@@ -502,6 +506,7 @@ export function DetectiveScreen({
             ? `Убийца тянул жетон «${GROUP_LABELS[view.city.group]}» и двигает эту группу`
             : '',
           icon: 'lock',
+          img: view.city ? groupArt(view.city.group) : undefined,
           tone: 'disabled'
         });
       } else if (view.city?.emptyGroupNotice) {
@@ -518,6 +523,7 @@ export function DetectiveScreen({
           title: `Ваш жетон: «${view.city ? GROUP_LABELS[view.city.group] : ''}»`,
           desc: 'Кликните жителя группы, затем подсвеченный район. Повторный клик по жителю — отмена',
           icon: 'move',
+          img: view.city ? groupArt(view.city.group) : undefined,
           tone: 'plain'
         });
       }
@@ -966,9 +972,13 @@ export function DetectiveScreen({
                         fontFamily: FONT.mono,
                         fontSize: 10,
                         letterSpacing: '0.1em',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6
                       }}
                     >
+                      <GroupPin group={g} size={18} />
                       {GROUP_LABELS[g].toUpperCase()}
                     </button>
                   ))}
@@ -1005,9 +1015,13 @@ export function DetectiveScreen({
                           fontFamily: FONT.mono,
                           fontSize: 10,
                           letterSpacing: '0.1em',
-                          cursor: 'pointer'
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6
                         }}
                       >
+                        <GroupPin group={g} size={18} />
                         {GROUP_LABELS[g].toUpperCase()}
                       </button>
                     ))}

@@ -1,4 +1,4 @@
-# City Killer — визуальный апгрейд: арт-бриф и промты
+﻿# City Killer — визуальный апгрейд: арт-бриф и промты
 
 > Собрано по `origin/main` (коммит `55d60c9 bots upgrade`). Локальная ветка `main` у тебя отстаёт на 16 коммитов: там ещё шаблон «Hello World». Перед тем как класть ассеты, сделай `git pull`.
 
@@ -11,18 +11,18 @@
 | Раздел | Статус | Что сделано / чего ждём |
 |---|---|---|
 | 5.1 Текстуры | ✅ | Стол, кожа панелей, зерно и потёртости бумаги карты, картонная папка за обложкой меню, газетная бумага |
-| 5.2 Портреты | ◐ | Силуэт «неизвестный»: строка убийцы в колонке участников, пустые слоты лобби. **Ждём p01–p54** (раздел 6) |
+| 5.2 Портреты | ✅ | Все 54 портрета (p01–p54) и силуэт «неизвестный» подключены: жетоны, папка района, досье, карточка жителя, газета, окно ответа, обвинение, финал (снимок убийцы из архива) |
 | 5.3 Места преступлений | ✅ | Газета утром, фото со скрепкой на карте, шапка досье, пятый ряд «места преступлений» |
 | 5.4 Меню | ✅ | Ключевой арт на фоне, иллюстрации в карточках ролей |
 | 5.5 Карта | ◐ | `map-1` подключена. `map-2`, `map-3` подхватятся сами, без правок кода |
 | 5.6 Ночь | ✅ | Жалюзи на весь стол, дождь по карте |
 | 5.7 Перебивки фаз | ✅ | Все 5 кадров, кнопка выключения в шапке, учитывается `prefers-reduced-motion` |
 | 5.8 Мотивы | ✅ | Вкладка «Мотивы», окно обвинения, карточка мотива убийцы |
-| 5.9 Финал и штампы | ⬜ | `stamp-frame`, `ink-grunge` |
+| 5.9 Финал и штампы | ✅ | Штамп «РАСКРЫТО»/«ВИСЯК» в финале: резиновая рамка и слово с непропечатанной краской, цвет задаёт код. Та же фактура на заголовке финала |
 | 5.10 Здания | ✅ | Изометрические домики на карте. В районе с убийством домик ужимается в табличку |
 | 5.11 Фишка и реквизит | ✅ | Игрушечная машинка вместо синего квадрата (разворачивается по ходу движения). Скрепка на фото преступления на карте, красные кнопки на карточках жертв, скотч на снимке в досье. Лампа, пепельница, чашка и ручка по краям стола в лобби, на экранах ошибок и в кабинете (от 1500 px). В самой партии пустого стола нет: экран масштабируется, и лишняя ширина уходит в правую колонку |
-| 5.12 Кабинет, рейтинг, иконка | ⬜ | `badge`, `cork`, `app` |
-| 5.13 Эмблемы групп | ⬜ | Необязательно |
+| 5.12 Кабинет, рейтинг, иконка | ✅ | Латунный значок у заголовка кабинета. Рейтинг (меню и кабинет) — на пробковой доске, заголовки приколоты кнопками. Иконка: favicon 32/64, apple-touch 180, иконка окна Electron |
+| 5.13 Эмблемы групп | ✅ | Эмалевые значки: жетон группы в фазе Города (табличка в папке района, действие детектива, шаг убийцы), кнопки выбора группы, карточка жителя при наведении, окно допроса. На жетонах карты не ставились: там важнее читаемая буква и цвет кольца |
 
 ---
 
@@ -114,7 +114,7 @@
 7. **Экран подключения** «Связь с участком…» вместо пустоты, пока сокет подключается или переподключается.
 8. **Отклик на действия**: жетон приподнимается при наведении (в пределах двух разрешённых теней), бумажный звук на клик, лёгкая «оседающая» анимация при постановке машины.
 
-> Попутно: в данных профессия записана как «Когрессмен» (пропущена «н»). Это видно игроку, поправлю в `packages/shared/src/data/citizens.json` вместе с апгрейдом.
+> Попутно: в данных профессия была записана как «Когрессмен». Исправлено на «Конгрессмен» в `packages/shared/src/data/citizens.json` и `groups.ts`.
 
 ---
 
@@ -179,9 +179,30 @@ Top-down scan of a worn 1940s manila case folder cover, kraft cardboard, tab alo
 Seamless tileable texture of aged newsprint paper, slightly grey-yellow, fine fibers, faint ink smudges and light offset print ghosting, no readable text, evenly lit, top-down --tile --ar 1:1 --style raw
 ```
 
-### 5.2 Портреты жителей (волна 1) ◐
+### 5.2 Портреты жителей (волна 1) ✅
 
-Портрет показывается в круге 52–58 px на карте и крупно (до 280 px) в досье, обвинении и финале. Поэтому лицо строго по центру, голова и плечи, однотонный фон. **Пол, возраст и телосложение в промте взяты из данных игры.** Это важно: игроки ведут дедукцию по признакам, и портрет не должен им противоречить (крупный человек на фото не может оказаться «худым» в карточке). Рост на поясном портрете не виден и останется текстовым бейджем.
+Портрет показывается в круге 52–58 px на карте и крупно (до 280 px) в досье, обвинении и финале. Поэтому лицо строго по центру, голова и плечи, однотонный фон **цвета группы жителя**. **Пол, возраст и телосложение в промте взяты из данных игры.** Это важно: игроки ведут дедукцию по признакам, и портрет не должен им противоречить (крупный человек на фото не может оказаться «худым» в карточке). Рост на поясном портрете не виден и останется текстовым бейджем.
+
+**Фон = цвет группы.** Фон портрета совпадает с кольцом жетона, поэтому группу видно по фото сразу, без карточки жителя. Сам человек остаётся в сепии, цветной только фон: так снимок выглядит как подкрашенное вручную фото из дела, а не как современная цветная съёмка. HEX взяты из цветов жетонов в коде (`design/tokens.ts`, `CHIT`).
+
+| Группа | Цвет фона | HEX | В промте |
+|---|---|---|---|
+| Власть | синий | `#3370C7` | deep cobalt blue |
+| Криминал | красный | `#C13C36` | deep brick red |
+| Медицина | зелёный | `#318C4C` | muted jade green |
+| Сервис | голубой | `#008EB6` | light steel sky blue |
+| Развлечения | розовый | `#BC4B87` | dusty rose pink |
+| Образование | фиолетовый | `#8059BB` | muted violet purple |
+| Экстренные службы | оранжевый | `#C9690C` | burnt orange |
+| Бизнес | коричневый | `#7E522C` | dark umber brown |
+| Творчество и прочие | охра | `#BD871C` | mustard ochre yellow |
+
+Как генерировать, чтобы цвета не поплыли:
+- Начни с одного портрета на группу (9 штук) и оставь удачный как референс стиля и цвета для остальных жителей этой группы (`--sref` в Midjourney или image reference в других инструментах).
+- Голубой (Сервис) и синий (Власть) соседние, их держи заметно разными: Власть темнее и насыщеннее, Сервис светлый и холодный.
+- Если генератор окрасил лицо или одежду, добавь в конец `monochrome subject, color only in the background`.
+- Небольшой разброс оттенка не страшен. Если фон всё же уехал, пришли как есть: я выровняю фон скриптом под точный HEX.
+- `unknown.png` остаётся на сером фоне: у неизвестного нет группы.
 
 Формат: квадрат 1:1, для Midjourney добавь `--ar 1:1 --style raw`. Полный список из 54 промтов — в конце документа (раздел 6).
 
@@ -294,7 +315,7 @@ High angle view of a 1940s city crosswalk crowded with commuters holding black u
 | `motives/hitman.jpg` | Киллер | `A violin case lying open on a hotel bed, a photograph with a face circled in red pencil next to it` |
 | `motives/thug.jpg` | Головорез | `Brass knuckles on a bar counter beside a knocked-over whiskey glass, smoky bar light` |
 
-### 5.9 Финал и штампы (волна 2)
+### 5.9 Финал и штампы (волна 2) ✅
 
 **`stamp/stamp-frame.png`** — рамка резинового штампа, слово «РАСКРЫТО»/«ВИСЯК» впишу кодом
 ```
@@ -331,7 +352,7 @@ Seamless texture of uneven rubber stamp ink coverage, black speckles, scratches 
 | `props/pushpin.png` | `Top-down macro photograph of a single red push pin, isolated on pure white background --ar 1:1 --style raw` |
 | `props/tape.png` | `Top-down photograph of a short torn strip of yellowed old scotch tape, isolated on pure white background --ar 3:1 --style raw` |
 
-### 5.12 Кабинет, рейтинг, иконка (волна 3)
+### 5.12 Кабинет, рейтинг, иконка (волна 3) ✅
 
 **`profile/badge.png`**
 ```
@@ -346,7 +367,7 @@ Seamless tileable texture of an old dark cork board with tiny pin holes, evenly 
 Minimal bold app icon: a vintage magnifying glass over a single drop of crimson ink on a cream paper card, dark charcoal background, simple shapes, high contrast, centered, no text --ar 1:1
 ```
 
-### 5.13 Эмблемы групп (необязательно)
+### 5.13 Эмблемы групп (необязательно) ✅
 
 Общий промт, подставь предмет: `Small vintage enamel lapel pin in the shape of {предмет}, {цвет} enamel with worn brass edges, top-down, isolated on pure white background, no text --ar 1:1`
 
@@ -366,329 +387,329 @@ Minimal bold app icon: a vintage magnifying glass over a single drop of crimson 
 
 ## 6. Промты портретов: все 54 жителя
 
-Формат: номер и профессия — пол, возраст, телосложение по данным игры → имя файла. Для Midjourney добавь в конец `--ar 1:1 --style raw` (и `--sref` удачного портрета, когда он появится).
+Формат: номер и профессия — группа и цвет фона, пол, возраст, телосложение по данным игры → имя файла. Для Midjourney добавь в конец `--ar 1:1 --style raw` (и `--sref` удачного портрета, когда он появится).
 
-**01 · Лоббист** — Ж, 60, худой → `portraits/p01.png`
+**01 · Лоббист** — Власть, фон синий `#3370C7` · Ж, 60, худой → `portraits/p01.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a lobbyist: elegant tailored skirt suit with a fur stole, pearl necklace, shrewd knowing smile. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a lobbyist: elegant tailored skirt suit with a fur stole, pearl necklace, shrewd knowing smile. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep cobalt blue studio backdrop (#3370C7), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep cobalt blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**02 · Судья** — Ж, 60, крупный → `portraits/p02.png`
+**02 · Судья** — Власть, фон синий `#3370C7` · Ж, 60, крупный → `portraits/p02.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a judge: black judicial robe with a white collar, reading glasses on a chain, stern unreadable face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a judge: black judicial robe with a white collar, reading glasses on a chain, stern unreadable face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep cobalt blue studio backdrop (#3370C7), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep cobalt blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**03 · Ресторатор** — Ж, 60, средний → `portraits/p03.png`
+**03 · Ресторатор** — Сервис, фон голубой `#008EB6` · Ж, 60, средний → `portraits/p03.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a restaurant owner: smart dark dress with a corsage, proud hostess posture, holding a leather-bound menu. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a restaurant owner: smart dark dress with a corsage, proud hostess posture, holding a leather-bound menu. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**04 · Информатор** — Ж, 20, худой → `portraits/p04.png`
+**04 · Информатор** — Криминал, фон красный `#C13C36` · Ж, 20, худой → `portraits/p04.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a street informant: worn trench coat with upturned collar, headscarf, nervous glance over her shoulder. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a street informant: worn trench coat with upturned collar, headscarf, nervous glance over her shoulder. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep brick red studio backdrop (#C13C36), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep brick red. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**05 · Когрессмен** — М, 60, крупный → `portraits/p05.png`
+**05 · Конгрессмен** — Власть, фон синий `#3370C7` · М, 60, крупный → `portraits/p05.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a congressman: three-piece suit, flag lapel pin, cigar between fingers, smug confident expression. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a congressman: three-piece suit, flag lapel pin, cigar between fingers, smug confident expression. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep cobalt blue studio backdrop (#3370C7), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep cobalt blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**06 · Коронер** — М, 60, худой → `portraits/p06.png`
+**06 · Коронер** — Медицина, фон зелёный `#318C4C` · М, 60, худой → `portraits/p06.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a coroner: white lab coat over a waistcoat, round wire spectacles, tired heavy-lidded eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a coroner: white lab coat over a waistcoat, round wire spectacles, tired heavy-lidded eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**07 · Агент** — М, 20, средний → `portraits/p07.png`
+**07 · Агент** — Творчество и прочие, фон охра `#BD871C` · М, 20, средний → `portraits/p07.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a federal agent: dark suit, narrow tie, fedora, holding up an open badge wallet. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a federal agent: dark suit, narrow tie, fedora, holding up an open badge wallet. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**08 · Ветеран** — М, 40, средний → `portraits/p08.png`
+**08 · Ветеран** — Творчество и прочие, фон охра `#BD871C` · М, 40, средний → `portraits/p08.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a war veteran: worn army field jacket with service ribbons, short military haircut, small scar on cheek, haunted stare. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a war veteran: worn army field jacket with service ribbons, short military haircut, small scar on cheek, haunted stare. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**09 · Журналист** — Ж, 20, средний → `portraits/p09.png`
+**09 · Журналист** — Образование, фон фиолетовый `#8059BB` · Ж, 20, средний → `portraits/p09.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a newspaper reporter: blouse with rolled sleeves, press card tucked in hat band, pencil behind ear, notepad. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a newspaper reporter: blouse with rolled sleeves, press card tucked in hat band, pencil behind ear, notepad. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted violet purple studio backdrop (#8059BB), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted violet purple. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**10 · Мэр** — М, 40, худой → `portraits/p10.png`
+**10 · Мэр** — Власть, фон синий `#3370C7` · М, 40, худой → `portraits/p10.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a city mayor: sharp double-breasted suit, carnation in lapel, practiced politician smile. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a city mayor: sharp double-breasted suit, carnation in lapel, practiced politician smile. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep cobalt blue studio backdrop (#3370C7), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep cobalt blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**11 · Дон** — М, 60, худой → `portraits/p11.png`
+**11 · Дон** — Криминал, фон красный `#C13C36` · М, 60, худой → `portraits/p11.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a mafia boss: pinstripe suit, silk pocket square, heavy gold ring, cold heavy-lidded eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a mafia boss: pinstripe suit, silk pocket square, heavy gold ring, cold heavy-lidded eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep brick red studio backdrop (#C13C36), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep brick red. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**12 · Пожарный** — М, 40, худой → `portraits/p12.png`
+**12 · Пожарный** — Экстренные службы, фон оранжевый `#C9690C` · М, 40, худой → `portraits/p12.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a firefighter: heavy rubber turnout coat and leather fire helmet, soot smudges on face. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a firefighter: heavy rubber turnout coat and leather fire helmet, soot smudges on face. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat burnt orange studio backdrop (#C9690C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored burnt orange. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**13 · Бартендер** — Ж, 40, крупный → `portraits/p13.png`
+**13 · Бартендер** — Сервис, фон голубой `#008EB6` · Ж, 40, крупный → `portraits/p13.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a bartender: white shirt, black vest and bow tie, polishing a whiskey glass with a towel. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a bartender: white shirt, black vest and bow tie, polishing a whiskey glass with a towel. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**14 · Моряк** — М, 20, худой → `portraits/p14.png`
+**14 · Моряк** — Творчество и прочие, фон охра `#BD871C` · М, 20, худой → `portraits/p14.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a navy sailor: navy dress blues with white sailor cap, anchor tattoo on forearm. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a navy sailor: navy dress blues with white sailor cap, anchor tattoo on forearm. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**15 · Диспетчер** — М, 60, средний → `portraits/p15.png`
+**15 · Диспетчер** — Экстренные службы, фон оранжевый `#C9690C` · М, 60, средний → `portraits/p15.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a radio dispatcher: shirt with sleeve garters, bulky headset with microphone. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a radio dispatcher: shirt with sleeve garters, bulky headset with microphone. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat burnt orange studio backdrop (#C9690C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored burnt orange. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**16 · Бездомный** — М, 60, худой → `portraits/p16.png`
+**16 · Бездомный** — Творчество и прочие, фон охра `#BD871C` · М, 60, худой → `portraits/p16.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a homeless drifter: ragged layered coat, battered hat, unshaven stubble, weary eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a homeless drifter: ragged layered coat, battered hat, unshaven stubble, weary eyes. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**17 · Психиатр** — М, 60, худой → `portraits/p17.png`
+**17 · Психиатр** — Медицина, фон зелёный `#318C4C` · М, 60, худой → `portraits/p17.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a psychiatrist: tweed jacket, bow tie, tobacco pipe, neat goatee, round glasses, analytical gaze. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a psychiatrist: tweed jacket, bow tie, tobacco pipe, neat goatee, round glasses, analytical gaze. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**18 · Гангстер** — М, 40, средний → `portraits/p18.png`
+**18 · Гангстер** — Криминал, фон красный `#C13C36` · М, 40, средний → `portraits/p18.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a gangster: wide-lapel suit, fedora tilted low, toothpick in mouth, menacing stare. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a gangster: wide-lapel suit, fedora tilted low, toothpick in mouth, menacing stare. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep brick red studio backdrop (#C13C36), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep brick red. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**19 · Фотограф** — М, 40, крупный → `portraits/p19.png`
+**19 · Фотограф** — Развлечения, фон розовый `#BC4B87` · М, 40, крупный → `portraits/p19.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a press photographer: holding a vintage press camera with a flash bulb, rolled sleeves, hat pushed back. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a press photographer: holding a vintage press camera with a flash bulb, rolled sleeves, hat pushed back. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**20 · Стюардесса** — Ж, 40, худой → `portraits/p20.png`
+**20 · Стюардесса** — Сервис, фон голубой `#008EB6` · Ж, 40, худой → `portraits/p20.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a airline stewardess: fitted uniform jacket, small garrison cap, neat victory-roll hairstyle. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, an airline stewardess: fitted uniform jacket, small garrison cap, neat victory-roll hairstyle. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**21 · Монашка** — Ж, 60, крупный → `portraits/p21.png`
+**21 · Монашка** — Творчество и прочие, фон охра `#BD871C` · Ж, 60, крупный → `portraits/p21.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a nun: black habit and white wimple, wooden rosary, serene but watchful face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a nun: black habit and white wimple, wooden rosary, serene but watchful face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**22 · Спекулянт** — Ж, 60, средний → `portraits/p22.png`
+**22 · Спекулянт** — Бизнес, фон коричневый `#7E522C` · Ж, 60, средний → `portraits/p22.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a black-market dealer: fur coat over a cheap dress, several flashy rings, sly sideways look. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a black-market dealer: fur coat over a cheap dress, several flashy rings, sly sideways look. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dark umber brown studio backdrop (#7E522C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dark umber brown. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**23 · Патрульный** — М, 20, худой → `portraits/p23.png`
+**23 · Патрульный** — Экстренные службы, фон оранжевый `#C9690C` · М, 20, худой → `portraits/p23.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a beat patrolman: police uniform with peaked cap and badge, whistle on a chain. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a beat patrolman: police uniform with peaked cap and badge, whistle on a chain. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat burnt orange studio backdrop (#C9690C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored burnt orange. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**24 · Инспектор** — Ж, 20, средний → `portraits/p24.png`
+**24 · Инспектор** — Экстренные службы, фон оранжевый `#C9690C` · Ж, 20, средний → `portraits/p24.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a plainclothes police inspector: belted trench coat and beret, determined look, small notebook. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a plainclothes police inspector: belted trench coat and beret, determined look, small notebook. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat burnt orange studio backdrop (#C9690C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored burnt orange. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**25 · Художница** — Ж, 40, крупный → `portraits/p25.png`
+**25 · Художница** — Творчество и прочие, фон охра `#BD871C` · Ж, 40, крупный → `portraits/p25.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a painter: paint-stained smock, beret, paintbrush tucked behind ear. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a painter: paint-stained smock, beret, paintbrush tucked behind ear. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**26 · Библиотекарь** — Ж, 60, худой → `portraits/p26.png`
+**26 · Библиотекарь** — Образование, фон фиолетовый `#8059BB` · Ж, 60, худой → `portraits/p26.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a librarian: buttoned cardigan, cat-eye glasses on a chain, hair in a tight bun, holding a book. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a librarian: buttoned cardigan, cat-eye glasses on a chain, hair in a tight bun, holding a book. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted violet purple studio backdrop (#8059BB), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted violet purple. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**27 · Филантроп** — М, 40, средний → `portraits/p27.png`
+**27 · Филантроп** — Бизнес, фон коричневый `#7E522C` · М, 40, средний → `portraits/p27.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a philanthropist: tuxedo, white silk scarf, cufflinks, polished gentleman manners. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a philanthropist: tuxedo, white silk scarf, cufflinks, polished gentleman manners. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dark umber brown studio backdrop (#7E522C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dark umber brown. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**28 · Диктор** — М, 60, средний → `portraits/p28.png`
+**28 · Диктор** — Развлечения, фон розовый `#BC4B87` · М, 60, средний → `portraits/p28.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a radio announcer: suit and slicked hair, standing at a vintage ribbon microphone. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a radio announcer: suit and slicked hair, standing at a vintage ribbon microphone. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**29 · Аптекарь** — Ж, 20, крупный → `portraits/p29.png`
+**29 · Аптекарь** — Медицина, фон зелёный `#318C4C` · Ж, 20, крупный → `portraits/p29.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a pharmacist: white pharmacy coat, holding a small brown glass medicine bottle. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a pharmacist: white pharmacy coat, holding a small brown glass medicine bottle. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**30 · Почтальон** — Ж, 40, худой → `portraits/p30.png`
+**30 · Почтальон** — Сервис, фон голубой `#008EB6` · Ж, 40, худой → `portraits/p30.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a mail carrier: postal uniform with cap, leather mailbag strap across the chest. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a mail carrier: postal uniform with cap, leather mailbag strap across the chest. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**31 · Актриса** — Ж, 20, худой → `portraits/p31.png`
+**31 · Актриса** — Развлечения, фон розовый `#BC4B87` · Ж, 20, худой → `portraits/p31.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a film actress: satin evening gown, glamorous platinum finger waves, beauty mark. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a film actress: satin evening gown, glamorous platinum finger waves, beauty mark. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**32 · Вдова** — Ж, 40, крупный → `portraits/p32.png`
+**32 · Вдова** — Бизнес, фон коричневый `#7E522C` · Ж, 40, крупный → `portraits/p32.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a widow in mourning: black dress and black hat with a lace veil over the eyes. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a widow in mourning: black dress and black hat with a lace veil over the eyes. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dark umber brown studio backdrop (#7E522C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dark umber brown. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**33 · Бриолинщик** — М, 20, крупный → `portraits/p33.png`
+**33 · Бриолинщик** — Сервис, фон голубой `#008EB6` · М, 20, крупный → `portraits/p33.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a greaser: tall pomaded pompadour hair, leather jacket over a white t-shirt, comb in hand. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a greaser: tall pomaded pompadour hair, leather jacket over a white t-shirt, comb in hand. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**34 · Санитар** — М, 20, средний → `portraits/p34.png`
+**34 · Санитар** — Медицина, фон зелёный `#318C4C` · М, 20, средний → `portraits/p34.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a hospital orderly: plain white orderly tunic, closed expression. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a hospital orderly: plain white orderly tunic, closed expression. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**35 · Профессор** — М, 60, средний → `portraits/p35.png`
+**35 · Профессор** — Образование, фон фиолетовый `#8059BB` · М, 60, средний → `portraits/p35.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a university professor: tweed jacket with elbow patches, bow tie, spectacles. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a university professor: tweed jacket with elbow patches, bow tie, spectacles. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted violet purple studio backdrop (#8059BB), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted violet purple. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**36 · Вышибала** — М, 20, крупный → `portraits/p36.png`
+**36 · Вышибала** — Сервис, фон голубой `#008EB6` · М, 20, крупный → `portraits/p36.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a nightclub bouncer: dark suit stretched over his frame, broken nose, arms crossed. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a nightclub bouncer: dark suit stretched over his frame, broken nose, arms crossed. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**37 · Бейсболист** — М, 20, крупный → `portraits/p37.png`
+**37 · Бейсболист** — Развлечения, фон розовый `#BC4B87` · М, 20, крупный → `portraits/p37.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a baseball player: vintage pinstripe baseball uniform and cap, bat resting on shoulder. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a baseball player: vintage pinstripe baseball uniform and cap, bat resting on shoulder. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**38 · Посол** — Ж, 40, средний → `portraits/p38.png`
+**38 · Посол** — Власть, фон синий `#3370C7` · Ж, 40, средний → `portraits/p38.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a ambassador: elegant tailored suit with a decoration pin, poised diplomatic expression. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a ambassador: elegant tailored suit with a decoration pin, poised diplomatic expression. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat deep cobalt blue studio backdrop (#3370C7), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored deep cobalt blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**39 · Водитель** — М, 60, крупный → `portraits/p39.png`
+**39 · Водитель** — Сервис, фон голубой `#008EB6` · М, 60, крупный → `portraits/p39.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a chauffeur: chauffeur cap and uniform jacket, leather driving gloves. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a chauffeur: chauffeur cap and uniform jacket, leather driving gloves. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**40 · Хирург** — М, 40, худой → `portraits/p40.png`
+**40 · Хирург** — Медицина, фон зелёный `#318C4C` · М, 40, худой → `portraits/p40.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a surgeon: surgical gown and cap, cloth mask pulled down to the chin. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a surgeon: surgical gown and cap, cloth mask pulled down to the chin. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**41 · Мороженщик** — М, 20, средний → `portraits/p41.png`
+**41 · Мороженщик** — Сервис, фон голубой `#008EB6` · М, 20, средний → `portraits/p41.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a ice cream vendor: white uniform and paper cap, friendly grin. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a ice cream vendor: white uniform and paper cap, friendly grin. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**42 · Адвокат** — Ж, 40, худой → `portraits/p42.png`
+**42 · Адвокат** — Творчество и прочие, фон охра `#BD871C` · Ж, 40, худой → `portraits/p42.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a defense lawyer: sharp pinstripe skirt suit, case files under arm, confident stare. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a defense lawyer: sharp pinstripe skirt suit, case files under arm, confident stare. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**43 · Редактор** — Ж, 60, крупный → `portraits/p43.png`
+**43 · Редактор** — Образование, фон фиолетовый `#8059BB` · Ж, 60, крупный → `portraits/p43.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a newspaper editor: green eyeshade visor, rolled sleeves, red pencil, stern face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a newspaper editor: green eyeshade visor, rolled sleeves, red pencil, stern face. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted violet purple studio backdrop (#8059BB), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted violet purple. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**44 · Кошатница** — Ж, 60, средний → `portraits/p44.png`
+**44 · Кошатница** — Бизнес, фон коричневый `#7E522C` · Ж, 60, средний → `portraits/p44.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a eccentric cat lady: knitted shawl, hair curlers under a headscarf, holding a cat. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her sixties, grey hair, deep wrinkles, a eccentric cat lady: knitted shawl, hair curlers under a headscarf, holding a cat. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dark umber brown studio backdrop (#7E522C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dark umber brown. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**45 · Прокурор** — М, 40, крупный → `portraits/p45.png`
+**45 · Прокурор** — Творчество и прочие, фон охра `#BD871C` · М, 40, крупный → `portraits/p45.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a district attorney: dark suit, stern jaw, holding a thick case file. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a district attorney: dark suit, stern jaw, holding a thick case file. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**46 · Ветеринар** — М, 60, крупный → `portraits/p46.png`
+**46 · Ветеринар** — Медицина, фон зелёный `#318C4C` · М, 60, крупный → `portraits/p46.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a veterinarian: white coat, stethoscope, holding a small dog. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his sixties, grey hair, deep wrinkles, a veterinarian: white coat, stethoscope, holding a small dog. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**47 · Газетчик** — М, 20, худой → `portraits/p47.png`
+**47 · Газетчик** — Образование, фон фиолетовый `#8059BB` · М, 20, худой → `portraits/p47.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a newsboy: flat newsboy cap, suspenders, bundle of newspapers under arm. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young man in his early twenties, smooth skin, a newsboy: flat newsboy cap, suspenders, bundle of newspapers under arm. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted violet purple studio backdrop (#8059BB), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted violet purple. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**48 · Танцовщица** — Ж, 20, худой → `portraits/p48.png`
+**48 · Танцовщица** — Развлечения, фон розовый `#BC4B87` · Ж, 20, худой → `portraits/p48.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a nightclub dancer: sequined costume, feather headpiece, stage makeup. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a nightclub dancer: sequined costume, feather headpiece, stage makeup. Slim build, narrow shoulders, thin face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**49 · Медсестра** — Ж, 40, средний → `portraits/p49.png`
+**49 · Медсестра** — Медицина, фон зелёный `#318C4C` · Ж, 40, средний → `portraits/p49.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a nurse: white uniform and starched nurse cap. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a nurse: white uniform and starched nurse cap. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat muted jade green studio backdrop (#318C4C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored muted jade green. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**50 · Секретарь** — Ж, 20, крупный → `portraits/p50.png`
+**50 · Секретарь** — Творчество и прочие, фон охра `#BD871C` · Ж, 20, крупный → `portraits/p50.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a secretary: blouse with a bow, horn-rimmed glasses, steno pad and pencil. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a secretary: blouse with a bow, horn-rimmed glasses, steno pad and pencil. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**51 · Официантка** — Ж, 40, средний → `portraits/p51.png`
+**51 · Официантка** — Сервис, фон голубой `#008EB6` · Ж, 40, средний → `portraits/p51.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a diner waitress: striped uniform dress with small apron and name tag, holding a coffee pot. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a woman in her mid-forties, first wrinkles around the eyes, a diner waitress: striped uniform dress with small apron and name tag, holding a coffee pot. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat light steel sky blue studio backdrop (#008EB6), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored light steel sky blue. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**52 · Сварщица** — Ж, 20, крупный → `portraits/p52.png`
+**52 · Сварщица** — Творчество и прочие, фон охра `#BD871C` · Ж, 20, крупный → `portraits/p52.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a factory welder: work overalls, welding goggles pushed up on forehead, polka-dot bandana. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a factory welder: work overalls, welding goggles pushed up on forehead, polka-dot bandana. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**53 · Гадалка** — Ж, 20, средний → `portraits/p53.png`
+**53 · Гадалка** — Творчество и прочие, фон охра `#BD871C` · Ж, 20, средний → `portraits/p53.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a fortune teller: headscarf with dangling coins, large hoop earrings, mysterious eyes. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a young woman in her early twenties, smooth skin, a fortune teller: headscarf with dangling coins, large hoop earrings, mysterious eyes. Average build. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat mustard ochre yellow studio backdrop (#BD871C), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored mustard ochre yellow. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 
-**54 · Музыкант** — М, 40, крупный → `portraits/p54.png`
+**54 · Музыкант** — Развлечения, фон розовый `#BC4B87` · М, 40, крупный → `portraits/p54.png`
 
 ```
-Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a jazz musician: loosened tie, holding a saxophone. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Plain mottled grey studio backdrop, hard single key light from upper left, deep film noir shadows. Sepia-toned black and white, fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
+Vintage 1940s police dossier photograph, head-and-shoulders portrait of a man in his mid-forties, first wrinkles around the eyes, a jazz musician: loosened tie, holding a saxophone. Heavyset build, broad shoulders, full round face. Face centered in the frame with headroom, three-quarter view, looking at camera. Solid flat dusty rose pink studio backdrop (#BC4B87), smooth and evenly lit, filling the whole background behind the head and shoulders. Hard single key light from upper left, deep film noir shadows on the face. Hand-tinted vintage photo: the person in sepia-toned black and white, only the backdrop is colored dusty rose pink. Fine film grain, faint emulsion scratches, realistic, sharp focus on eyes. No text, no border, no frame.
 ```
 

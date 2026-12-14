@@ -8,7 +8,8 @@ import type {
 } from '@citykiller/shared';
 import { MOTIVE_DESCRIPTORS } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
-import { GROUP_CHIT, groupRing, monogram } from '@/design/city';
+import { GROUP_CHIT, groupRing } from '@/design/city';
+import { Portrait } from './Portrait';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
 import { leatherBackground } from '@/design/textures';
 import { motiveArt } from '@/design/motiveArt';
@@ -170,23 +171,30 @@ export function AccuseDialog({
                     background: 'oklch(0.24 0.025 27)'
                   }}
                 >
-                  <span
-                    style={{
-                      width: 22,
-                      height: 22,
-                      flexShrink: 0,
-                      borderRadius: 9999,
-                      background: P.blood,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontFamily: FONT.mono,
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: 'oklch(0.97 0.03 30)'
-                    }}
-                  >
-                    {i + 1}
+                  <span style={{ position: 'relative', flexShrink: 0 }}>
+                    <Portrait citizen={c} size={36} ring={2} dead />
+                    {/* порядковый номер жертвы — на углу фото */}
+                    <span
+                      style={{
+                        position: 'absolute',
+                        right: -4,
+                        bottom: -3,
+                        width: 17,
+                        height: 17,
+                        borderRadius: 9999,
+                        background: P.blood,
+                        border: '1.5px solid oklch(0.24 0.025 27)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontFamily: FONT.mono,
+                        fontSize: 9.5,
+                        fontWeight: 600,
+                        color: 'oklch(0.97 0.03 30)'
+                      }}
+                    >
+                      {i + 1}
+                    </span>
                   </span>
                   <span style={{ minWidth: 0 }}>
                     <span
@@ -317,8 +325,8 @@ export function AccuseDialog({
                   style={{
                     display: 'flex',
                     alignItems: 'flex-start',
-                    gap: 9,
-                    padding: '7px 9px',
+                    gap: 10,
+                    padding: '8px 9px',
                     borderRadius: 4,
                     border: `1px solid ${on ? 'oklch(0.5 0.12 27)' : 'oklch(0.33 0.015 55)'}`,
                     background: on ? 'oklch(0.3 0.06 27)' : 'oklch(0.26 0.014 55)',
@@ -327,25 +335,13 @@ export function AccuseDialog({
                     opacity: on || suspect ? 1 : 0.5
                   }}
                 >
-                  <span
-                    style={{
-                      width: 26,
-                      height: 26,
-                      flexShrink: 0,
-                      borderRadius: 9999,
-                      background: P.paper,
-                      border: `2px solid ${groupRing(c.group)}`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontFamily: FONT.display,
-                      fontSize: 13,
-                      fontWeight: 800,
-                      color: P.paperInk
-                    }}
-                  >
-                    {monogram(c.job)}
-                  </span>
+                  <Portrait
+                    citizen={c}
+                    size={44}
+                    ring={on ? 3 : 2}
+                    scared={scared}
+                    style={on ? { boxShadow: '0 0 0 2px oklch(0.6 0.16 27)' } : undefined}
+                  />
                   <span style={{ minWidth: 0, flex: 1 }}>
                     <span
                       style={{

@@ -4,6 +4,7 @@ import type { Citizen } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
 import { groupRing } from '@/design/city';
 import { GROUP_LABELS } from '@/lib/labels';
+import { GroupPin } from './GroupPin';
 import { toStagePoint } from './shell/Stage';
 import { Portrait } from './Portrait';
 
@@ -125,9 +126,13 @@ export function CitizenHoverCard({
               fontSize: 9.5,
               letterSpacing: '0.12em',
               color: groupRing(citizen.group),
-              fontWeight: 600
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5
             }}
           >
+            <GroupPin group={citizen.group} size={15} style={{ margin: '-2px 0' }} />
             {GROUP_LABELS[citizen.group].toUpperCase()}
           </div>
           <div

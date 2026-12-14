@@ -6,6 +6,8 @@ function createWindow() {
     width: 1500,
     height: 950,
     title: 'City Killer',
+    // иконка окна и панели задач (ART_BRIEF 5.12, icon/app)
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       contextIsolation: true
     }

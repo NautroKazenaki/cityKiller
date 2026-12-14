@@ -11,6 +11,8 @@ export interface NightStep {
   text: string;
   state: string;
   done: boolean;
+  /** Эмблема рядом с состоянием шага (жетон группы) */
+  img?: string;
 }
 
 interface KillerFolderProps {
@@ -429,6 +431,21 @@ export function KillerFolder({
                 <span style={{ flex: 1, fontSize: 13, color: s.done ? 'oklch(0.9 0.03 30)' : P.ink }}>
                   {s.text}
                 </span>
+                {s.img && (
+                  <img
+                    src={s.img}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      margin: '-4px -4px -4px 0',
+                      objectFit: 'contain',
+                      filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.5))'
+                    }}
+                  />
+                )}
                 <span
                   style={{
                     fontFamily: FONT.mono,

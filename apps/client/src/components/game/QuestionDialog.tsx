@@ -4,6 +4,7 @@ import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
 import { groupRing, monogram } from '@/design/city';
 import { ATTRIBUTE_LABELS, ATTRIBUTE_VALUES, GROUP_LABELS, questionText } from '@/lib/labels';
 import { leatherBackground } from '@/design/textures';
+import { GroupPin } from './GroupPin';
 
 interface QuestionDialogProps {
   citizen: Citizen | null;
@@ -121,9 +122,13 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
                 fontFamily: FONT.mono,
                 fontSize: 10,
                 color: 'oklch(0.62 0.014 80)',
-                marginTop: 2
+                marginTop: 2,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5
               }}
             >
+              <GroupPin group={citizen.group} size={16} style={{ margin: '-2px 0' }} />
               {GROUP_LABELS[citizen.group].toUpperCase()}
             </div>
           </div>

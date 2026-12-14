@@ -8,6 +8,7 @@ import { clearAuth, fetchProfile, loadAuth } from '@/lib/auth';
 import { Leaderboard } from '@/components/Leaderboard';
 import { deskBackground, leatherBackground } from '@/design/textures';
 import { DeskProps } from '@/components/game/shell/DeskProps';
+import { PROFILE_ART } from '@/design/profileArt';
 
 interface MotiveLine {
   motiveId: string;
@@ -270,6 +271,16 @@ export function ProfilePage() {
         }}
       >
         <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+          {PROFILE_ART.badge && (
+            // латунный значок детектива — у личного дела
+            <img
+              src={PROFILE_ART.badge}
+              alt=""
+              draggable={false}
+              style={{ width: 74, height: 'auto', flexShrink: 0, transform: 'rotate(-6deg)', filter: 'brightness(.92)' }}
+            />
+          )}
           <div>
             <div style={{ fontFamily: FONT.mono, fontSize: 10, letterSpacing: '0.34em', color: INK.muted }}>
               ЛИЧНОЕ ДЕЛО
@@ -292,6 +303,7 @@ export function ProfilePage() {
                 В городе с {formatDate(stats.memberSince).split(',')[0]}
               </div>
             )}
+          </div>
           </div>
           <button
             onClick={toMenu}
