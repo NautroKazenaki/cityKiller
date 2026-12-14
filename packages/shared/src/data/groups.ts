@@ -4,7 +4,7 @@ import { CitizenGroup } from '../types';
 export const CITIZEN_GROUPS: Record<string, CitizenGroup> = {
   // Правительство
   'Судья': 'government',
-  'Когрессмен': 'government',
+  'Конгрессмен': 'government',
   'Мэр': 'government',
   'Посол': 'government',
   'Лоббист': 'government',

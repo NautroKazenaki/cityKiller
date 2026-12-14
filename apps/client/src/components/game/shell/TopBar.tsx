@@ -1,4 +1,6 @@
 import type { GamePhase } from '@citykiller/shared';
+import { toggleMuted, useSoundSettings } from '@/lib/sound';
+import { togglePhaseCuts, usePrefs } from '@/lib/prefs';
 import { KILLS_TO_WIN } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
 
@@ -194,6 +196,8 @@ export function TopBar({
             ПРИЗНАКИ · ALT
           </button>
         )}
+        <CutsButton />
+        <SoundButton />
         <button onClick={onRules} title="Правила · F1" style={BAR_BUTTON}>
           ПРАВИЛА
         </button>
@@ -202,5 +206,75 @@ export function TopBar({
         </button>
       </div>
     </header>
+  );
+}
+
+/** Перебивки фаз: включить/выключить, состояние живёт между партиями */
+function CutsButton() {
+  const { phaseCuts } = usePrefs();
+  const label = phaseCuts ? 'Выключить перебивки фаз' : 'Включить перебивки фаз';
+  return (
+    <button
+      onClick={togglePhaseCuts}
+      title={label}
+      aria-label={label}
+      aria-pressed={phaseCuts}
+      style={{
+        ...BAR_BUTTON,
+        width: 34,
+        padding: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: phaseCuts ? 'oklch(0.72 0.014 80)' : 'oklch(0.5 0.014 80)'
+      }}
+    >
+      {/* кадр киноплёнки; выключено — перечёркнут */}
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+        <path
+          d={
+            phaseCuts
+              ? 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4'
+              : 'M4 5h16v14H4zM8 5v14M16 5v14M3 3l18 18'
+          }
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="square"
+        />
+      </svg>
+    </button>
+  );
+}
+
+/** Звук: один переключатель, состояние живёт между партиями */
+function SoundButton() {
+  const { muted } = useSoundSettings();
+  return (
+    <button
+      onClick={toggleMuted}
+      title={muted ? 'Включить звук' : 'Выключить звук'}
+      aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+      style={{
+        ...BAR_BUTTON,
+        width: 34,
+        padding: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: muted ? 'oklch(0.5 0.014 80)' : 'oklch(0.72 0.014 80)'
+      }}
+    >
+      {/* динамик из своего набора глифов: сетка 24, штрих 2; выключен — перечёркнут */}
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+        <path
+          d={muted ? 'M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6' : 'M4 9h4l5-4v14l-5-4H4zM17 8a5 5 0 010 8M19.5 5a9 9 0 010 14'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="square"
+        />
+      </svg>
+    </button>
   );
 }

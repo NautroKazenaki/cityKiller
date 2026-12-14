@@ -1,8 +1,10 @@
 import type { Building, Citizen, CitizenPosition, Victim } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
 import { BUILDING_SHORT, buildingPath, districtTitle } from '@/design/city';
+import { buildingArt } from '@/design/sceneArt';
 import { BUILDING_LABELS } from '@/lib/labels';
 import { Chit, type ChitMarker } from './Chit';
+import { PROPS } from '@/design/propsArt';
 
 export interface DistrictCellProps {
   x: number;
@@ -12,6 +14,8 @@ export interface DistrictCellProps {
   building?: Building;
   hasCar: boolean;
   crime?: Victim;
+  /** Снимок места преступления для этой жертвы (design/crime) */
+  crimePhoto?: string;
   selected: boolean;
   available: boolean;
   policeTokenIds: number[];
@@ -26,6 +30,8 @@ export interface DistrictCellProps {
   registerChit?: (citizenId: number, el: HTMLElement | null) => void;
   onDistrictClick?: () => void;
   onCitizenClick?: (citizenId: number) => void;
+  /** Клик по жителю вне режима выбора — открыть досье */
+  onCitizenInspect?: (citizenId: number) => void;
 }
 
 /**
@@ -40,6 +46,7 @@ export function DistrictCell({
   building,
   hasCar,
   crime,
+  crimePhoto,
   selected,
   available,
   policeTokenIds,
@@ -50,9 +57,11 @@ export function DistrictCell({
   revealTraits = false,
   registerChit,
   onDistrictClick,
-  onCitizenClick
+  onCitizenClick,
+  onCitizenInspect
 }: DistrictCellProps) {
   const clickable = available || selected || !!onDistrictClick;
+  const art = building ? buildingArt(building.type) : undefined;
   const here = positions.filter(p => p.districtX === x && p.districtY === y && !p.isDead);
 
   // ночью акцент меняется с золотого на кровавый, табличка уходит в холодный полумрак
@@ -110,8 +119,59 @@ export function DistrictCell({
         </span>
       </div>
 
-      {/* здание — латунная табличка, вклеенная в план */}
-      {building && (
+      {/* здание — изометрический домик с подписью. Где было убийство, верхнюю полосу
+          занимают фото и машина — там домик ужимается обратно в латунную табличку */}
+      {building && art && !crime && (
+        <div
+          title={BUILDING_LABELS[building.type]}
+          style={{
+            position: 'absolute',
+            right: 3,
+            // под строкой таблички района: длинные названия не наезжают на домик
+            top: 21,
+            width: 58,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            pointerEvents: 'auto'
+          }}
+        >
+          <img
+            src={art}
+            alt=""
+            draggable={false}
+            style={{
+              width: 58,
+              height: 58,
+              objectFit: 'contain',
+              display: 'block',
+              filter: night
+                ? 'brightness(.72) saturate(.7) drop-shadow(0 2px 2px rgba(0,0,0,.45))'
+                : 'sepia(.12) drop-shadow(0 2px 2px rgba(60,40,20,.35))',
+              transition: 'filter 1.4s ease'
+            }}
+          />
+          <span
+            style={{
+              marginTop: -3,
+              fontFamily: FONT.mono,
+              fontSize: 7.5,
+              fontWeight: 600,
+              letterSpacing: '0.12em',
+              lineHeight: 1,
+              padding: '2px 4px',
+              borderRadius: 2,
+              background: 'oklch(0.34 0.02 60)',
+              color: 'oklch(0.86 0.09 82)',
+              boxShadow: '0 1px 3px rgba(0,0,0,.3)',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {BUILDING_SHORT[building.type]}
+          </span>
+        </div>
+      )}
+      {building && (!art || crime) && (
         <div
           title={BUILDING_LABELS[building.type]}
           style={{
@@ -127,6 +187,14 @@ export function DistrictCell({
             boxShadow: '0 1px 0 oklch(0.6 0.03 65 / .45) inset, 0 2px 4px rgba(0,0,0,.3)'
           }}
         >
+          {art ? (
+            <img
+              src={art}
+              alt=""
+              draggable={false}
+              style={{ width: 18, height: 18, margin: '-3px 0', objectFit: 'contain', display: 'block', flexShrink: 0 }}
+            />
+          ) : (
           <svg
             viewBox="0 0 24 24"
             style={{ width: 13, height: 13, display: 'block', flexShrink: 0 }}
@@ -137,6 +205,7 @@ export function DistrictCell({
           >
             <path d={buildingPath(building.type)} />
           </svg>
+          )}
           <span
             style={{
               fontFamily: FONT.mono,
@@ -203,6 +272,7 @@ export function DistrictCell({
               reveal={revealTraits}
               register={el => registerChit?.(pos.citizenId, el)}
               onClick={() => onCitizenClick?.(pos.citizenId)}
+              onInspect={onCitizenInspect ? () => onCitizenInspect(pos.citizenId) : undefined}
             />
           );
         })}
@@ -214,27 +284,98 @@ export function DistrictCell({
           style={{
             position: 'absolute',
             left: '50%',
-            top: '50%',
+            // верхняя полоса района, под табличкой: низ остаётся жетонам жителей,
+            // иначе при расселении их закрывают карточка и машина
+            top: 31,
             width: 84,
             height: 58,
-            // машина приезжает на место преступления — карточка и фишка не должны налезать друг на друга
-            transform: `translate(-50%,${hasCar ? '-96%' : '-50%'}) rotate(${
+            // машина встаёт справа от карточки (см. DetectiveCar), карточка сдвигается влево
+            transform: `translateX(calc(-50% - ${hasCar ? 30 : 0}px)) rotate(${
               crime.turnNumber % 2 === 0 ? 3 : -4
             }deg)`,
-            background: 'oklch(0.9 0.024 82)',
-            border: '1px solid oklch(0.4 0.03 40)',
+            transition: 'transform .42s ease-in-out',
+            background: crimePhoto ? 'oklch(0.96 0.01 85)' : 'oklch(0.9 0.024 82)',
+            border: crimePhoto ? '1px solid oklch(0.62 0.02 60 / .7)' : '1px solid oklch(0.4 0.03 40)',
             borderRadius: 1,
             boxShadow: '0 6px 14px -4px rgba(0,0,0,.55)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: 3,
+            justifyContent: crimePhoto ? 'flex-start' : 'center',
+            padding: crimePhoto ? '3px 3px 0' : undefined,
+            boxSizing: 'border-box',
+            gap: crimePhoto ? 0 : 3,
             pointerEvents: 'none',
             // убийство: карточка проявляется на месте жетона, 600 мс
             animation: 'ck-crime .6s ease-out'
           }}
         >
+          {crimePhoto ? (
+            <>
+              {/* фотокарточка с места: снимок в белом поле, сверху скрепка */}
+              <img
+                src={crimePhoto}
+                alt=""
+                draggable={false}
+                style={{
+                  width: '100%',
+                  height: 40,
+                  objectFit: 'cover',
+                  display: 'block',
+                  filter: 'sepia(.15) contrast(1.05)'
+                }}
+              />
+              {PROPS.paperclip ? (
+                <img
+                  src={PROPS.paperclip}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    top: -10,
+                    left: 8,
+                    width: 8,
+                    height: 'auto',
+                    transform: 'rotate(-8deg)',
+                    filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.35))'
+                  }}
+                />
+              ) : (
+              <svg
+                viewBox="0 0 10 28"
+                aria-hidden
+                style={{
+                  position: 'absolute',
+                  top: -9,
+                  left: 9,
+                  width: 8,
+                  height: 22,
+                  transform: 'rotate(-10deg)',
+                  overflow: 'visible'
+                }}
+                fill="none"
+                stroke="oklch(0.6 0.01 250)"
+                strokeWidth={1.4}
+                strokeLinecap="round"
+              >
+                <path d="M3 25V7a2 2 0 014 0v16a3.5 3.5 0 01-7 0V4.5a4.5 4.5 0 019 0V22" />
+              </svg>
+              )}
+              <span
+                style={{
+                  fontFamily: FONT.mono,
+                  fontSize: 7,
+                  lineHeight: '12px',
+                  letterSpacing: '0.14em',
+                  color: 'oklch(0.42 0.12 28)'
+                }}
+              >
+                НОЧЬ {crime.turnNumber}
+              </span>
+            </>
+          ) : (
+          <>
           <div
             style={{
               width: '100%',
@@ -266,6 +407,8 @@ export function DistrictCell({
           >
             НОЧЬ {crime.turnNumber}
           </span>
+          </>
+          )}
         </div>
       )}
 

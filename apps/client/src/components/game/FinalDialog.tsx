@@ -1,4 +1,5 @@
 import { FONT, SHADOW } from '@/design/tokens';
+import { paperGrain } from '@/design/textures';
 
 export interface FinalRow {
   label: string;
@@ -113,7 +114,7 @@ export function FinalDialog({
           position: 'relative',
           width: '100%',
           maxWidth: verdict && verdict.length > 0 ? 580 : 460,
-          maxHeight: 'calc(100vh - 48px)',
+          maxHeight: 'calc(var(--stage-h, 100vh) - 48px)',
           overflowY: 'auto',
           background: 'oklch(0.91 0.024 84)',
           borderRadius: 2,
@@ -274,9 +275,7 @@ export function FinalDialog({
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            opacity: 0.5,
-            backgroundImage: 'radial-gradient(oklch(0.5 0.04 60 / .09) 0.5px, transparent 0.5px)',
-            backgroundSize: '3px 3px'
+            ...paperGrain()
           }}
         />
       </div>

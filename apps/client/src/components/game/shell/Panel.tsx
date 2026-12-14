@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FONT, RADIUS, SHADOW } from '@/design/tokens';
+import { leatherBackground } from '@/design/textures';
 
 interface PanelProps {
   title?: string;
@@ -14,7 +15,7 @@ export function Panel({ title, aside, children, style, bodyStyle }: PanelProps) 
   return (
     <div
       style={{
-        background: 'oklch(0.225 0.013 55)',
+        background: leatherBackground(),
         border: '1px solid oklch(0.3 0.015 55)',
         borderRadius: RADIUS.panel,
         boxShadow: SHADOW.panel,

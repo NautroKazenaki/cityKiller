@@ -1,5 +1,8 @@
 import type { PlayerRole } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
+import { deskBackground, paperGrain } from '@/design/textures';
+import { UNKNOWN_PORTRAIT } from '@/design/portraits';
+import { DeskProps } from './DeskProps';
 
 interface LobbyProps {
   roomCode: string;
@@ -33,6 +36,7 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
     {
       key: 'me',
       mono: me.mono,
+      silhouette: myRole === 'killer',
       name: myName,
       role: me.label,
       state: 'ГОТОВ',
@@ -48,6 +52,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
     {
       key: 'them',
       mono: opponentName ? them.mono : '?',
+      // пустой слот и убийца — силуэт «неизвестный»
+      silhouette: !opponentName || opponentRole === 'killer',
       name: opponentName ?? 'Ожидание',
       role: them.label,
       state: opponentName ? 'ПОДКЛЮЧАЕТСЯ' : 'ПУСТО',
@@ -65,14 +71,14 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
   return (
     <div
       style={{
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
         boxSizing: 'border-box',
-        background: 'linear-gradient(180deg, oklch(0.2 0.012 55), oklch(0.155 0.011 55))',
+        background: deskBackground(),
         fontFamily: FONT.sans,
         color: P.ink,
         position: 'relative',
@@ -93,6 +99,7 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
           pointerEvents: 'none'
         }}
       />
+      <DeskProps variant="lobby" />
 
       <div
         style={{
@@ -162,9 +169,7 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
               position: 'absolute',
               inset: 0,
               pointerEvents: 'none',
-              opacity: 0.5,
-              backgroundImage: 'radial-gradient(oklch(0.5 0.04 60 / .09) 0.5px, transparent 0.5px)',
-              backgroundSize: '3px 3px'
+              ...paperGrain()
             }}
           />
         </div>
@@ -197,10 +202,22 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
                   fontFamily: FONT.display,
                   fontSize: 19,
                   fontWeight: 800,
-                  color: s.accent
+                  color: s.accent,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  opacity: s.key === 'them' && !opponentName ? 0.7 : 1
                 }}
               >
-                {s.mono}
+                {s.silhouette && UNKNOWN_PORTRAIT ? (
+                  <img
+                    src={UNKNOWN_PORTRAIT}
+                    alt=""
+                    draggable={false}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 20%' }}
+                  />
+                ) : (
+                  s.mono
+                )}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14.5, fontWeight: 600, color: s.nameFg }}>{s.name}</div>

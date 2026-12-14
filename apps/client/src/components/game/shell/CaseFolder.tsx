@@ -1,13 +1,17 @@
 import type { Citizen, CitizenPosition } from '@citykiller/shared';
 import { MAX_CITIZENS_PER_DISTRICT } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
-import { groupRing, districtTitle, monogram } from '@/design/city';
+import { districtTitle } from '@/design/city';
+import { Portrait } from '../Portrait';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
 import { ActionRow, type ActionSpec } from './ActionRow';
+import { leatherBackground } from '@/design/textures';
 
 export interface CitizenState {
   citizen: Citizen;
   position: CitizenPosition;
+  /** Житель открыт в досье */
+  pinned?: boolean;
   /** Подпись состояния справа в строке жителя */
   state: string;
   tone: 'ok' | 'danger' | 'quiet';
@@ -53,7 +57,7 @@ export function CaseFolder({
       // смена района — кросс-фейд содержимого панели, 180 мс
       key={district ? `${district.x},${district.y}` : 'none'}
       style={{
-        background: 'oklch(0.225 0.013 55)',
+        background: leatherBackground(),
         border: '1px solid oklch(0.3 0.015 55)',
         borderRadius: `0 0 ${RADIUS.panel} ${RADIUS.panel}`,
         boxShadow: SHADOW.panel,
@@ -146,35 +150,16 @@ export function CaseFolder({
                   gap: 11,
                   padding: '8px 10px',
                   borderRadius: 4,
-                  background: c.tone === 'ok' ? 'oklch(0.26 0.02 60 / .45)' : 'transparent',
-                  border: `1px solid ${tone.rowBd}`,
+                  background: c.pinned
+                    ? 'oklch(0.3 0.04 78 / .45)'
+                    : c.tone === 'ok'
+                      ? 'oklch(0.26 0.02 60 / .45)'
+                      : 'transparent',
+                  border: `1px solid ${c.pinned ? 'oklch(0.5 0.1 76)' : tone.rowBd}`,
                   cursor: c.onClick ? 'pointer' : 'default'
                 }}
               >
-                <div
-                  style={{
-                    width: 34,
-                    height: 34,
-                    flexShrink: 0,
-                    borderRadius: 9999,
-                    background: P.paper,
-                    border: `2.5px solid ${groupRing(c.citizen.group)}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <span
-                    style={{
-                      fontFamily: FONT.display,
-                      fontSize: 16,
-                      fontWeight: 800,
-                      color: P.paperInk
-                    }}
-                  >
-                    {monogram(c.citizen.job)}
-                  </span>
-                </div>
+                <Portrait citizen={c.citizen} size={34} scared={c.position.isScared} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 600, color: P.ink }}>{c.citizen.job}</div>
                   <div

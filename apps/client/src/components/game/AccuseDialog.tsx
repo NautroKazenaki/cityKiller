@@ -10,6 +10,8 @@ import { MOTIVE_DESCRIPTORS } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
 import { GROUP_CHIT, groupRing, monogram } from '@/design/city';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
+import { leatherBackground } from '@/design/textures';
+import { motiveArt } from '@/design/motiveArt';
 
 interface AccuseDialogProps {
   open: boolean;
@@ -91,10 +93,10 @@ export function AccuseDialog({
           width: journalOpen ? 1320 : 900,
           maxWidth: '100%',
           transition: 'width .2s ease',
-          maxHeight: 'calc(100vh - 48px)',
+          maxHeight: 'calc(var(--stage-h, 100vh) - 48px)',
           display: 'flex',
           flexDirection: 'column',
-          background: 'oklch(0.225 0.013 55)',
+          background: leatherBackground(),
           border: '1px solid oklch(0.45 0.1 27)',
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,
@@ -390,12 +392,16 @@ export function AccuseDialog({
             {motives.map(m => {
               const on = motiveId === m.id;
               const crossed = crossedMotives.includes(m.id) && !on;
+              const art = motiveArt(m.id);
               return (
                 <button
                   key={m.id}
                   onClick={() => setMotiveId(m.id)}
                   style={{
-                    padding: '10px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 11,
+                    padding: art ? '8px 10px 8px 8px' : '10px 12px',
                     borderRadius: 4,
                     border: `1px solid ${on ? 'oklch(0.5 0.12 27)' : 'oklch(0.33 0.015 55)'}`,
                     background: on ? 'oklch(0.3 0.06 27)' : 'oklch(0.26 0.014 55)',
@@ -404,6 +410,21 @@ export function AccuseDialog({
                     opacity: crossed ? 0.4 : 1
                   }}
                 >
+                  {art && (
+                    <span
+                      aria-hidden
+                      style={{
+                        width: 54,
+                        height: 72,
+                        flexShrink: 0,
+                        borderRadius: 2,
+                        background: `url(${art}) center / cover no-repeat`,
+                        border: `1px solid ${on ? 'oklch(0.58 0.14 27)' : 'oklch(0.4 0.02 60)'}`,
+                        filter: crossed ? 'grayscale(1)' : on ? 'none' : 'saturate(.8)'
+                      }}
+                    />
+                  )}
+                  <div style={{ minWidth: 0 }}>
                   <div
                     style={{
                       textDecoration: crossed ? 'line-through' : 'none',
@@ -426,6 +447,7 @@ export function AccuseDialog({
                     }}
                   >
                     {m.description}
+                  </div>
                   </div>
                 </button>
               );

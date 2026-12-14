@@ -13,6 +13,10 @@ import { LeftColumn } from './shell/LeftColumn';
 import { KillerFolder, KillerButton, type NightStep } from './shell/KillerFolder';
 import { HintBox } from './shell/ActionRow';
 import { AnswerDialog } from './AnswerDialog';
+import { CitizenIntelProvider } from './CitizenIntel';
+import { killerIntel } from '@/lib/intel';
+import { deskBackground } from '@/design/textures';
+import { NightBlinds } from './shell/NightBlinds';
 
 type NightMode = 'kill' | 'scare';
 
@@ -338,7 +342,10 @@ export function KillerScreen({
       ? 'ФАЗА ГОРОДА'
       : 'ЧТО ПРОИСХОДИТ';
 
+  const intelFn = killerIntel(view);
+
   return (
+    <CitizenIntelProvider value={intelFn}>
     <div
       style={{
         position: 'relative',
@@ -346,7 +353,7 @@ export function KillerScreen({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        background: 'linear-gradient(180deg, oklch(0.2 0.012 55), oklch(0.165 0.011 55))',
+        background: deskBackground('oklch(0.2 0.012 55)', 'oklch(0.165 0.011 55)'),
         color: P.ink,
         fontFamily: FONT.sans,
         overflow: 'hidden'
@@ -369,6 +376,9 @@ export function KillerScreen({
           animation: 'ck-lamp 6s ease-in-out infinite'
         }}
       />
+
+      {/* ночью на стол ложится тень жалюзи */}
+      <NightBlinds on={view.phase === 'night'} />
 
       <TopBar
         roomCode={roomCode}
@@ -442,6 +452,7 @@ export function KillerScreen({
             <KillerFolder
               killerCitizen={killerCitizen}
               scared={!!killerPosition?.isScared}
+              motiveId={motive?.id}
               motiveTitle={motive?.title ?? ''}
               motiveDescription={motive?.description ?? ''}
               motiveCandidates={motiveCandidates}
@@ -674,5 +685,6 @@ export function KillerScreen({
         }}
       />
     </div>
+    </CitizenIntelProvider>
   );
 }

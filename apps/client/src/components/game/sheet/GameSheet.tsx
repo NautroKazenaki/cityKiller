@@ -9,6 +9,10 @@ import { DistrictCell } from './DistrictCell';
 import { DetectiveCar } from './DetectiveCar';
 import { useChitFlip } from './useChitFlip';
 import type { ChitMarker } from './Chit';
+import { TEX, paperGrain } from '@/design/textures';
+import { crimePhoto, crimePhotoByIndex } from '@/design/crime';
+import { OVERLAY, cityMapFor } from '@/design/sceneArt';
+import { PROPS } from '@/design/propsArt';
 
 export interface GameSheetProps {
   gameId: string;
@@ -28,9 +32,13 @@ export interface GameSheetProps {
   markers?: Record<number, ChitMarker>;
   /** Ночь: холодный слой над картой, акцент уходит в кровавый */
   night?: boolean;
+  /** Капли дождя на стекле над картой; по умолчанию — вместе с ночью */
+  rain?: boolean;
   /** Признаки на всех жетонах сразу (Alt или кнопка в шапке) */
   revealTraits?: boolean;
   onCitizenClick?: (citizenId: number) => void;
+  /** Клик по жителю вне режима выбора — открыть досье */
+  onCitizenInspect?: (citizenId: number) => void;
 }
 
 const PHASE_RULES = [
@@ -86,10 +94,13 @@ export function GameSheet({
   pendingCitizenIds = [],
   markers = {},
   night = false,
+  rain = night,
   revealTraits = false,
-  onCitizenClick
+  onCitizenClick,
+  onCitizenInspect
 }: GameSheetProps) {
   const art = useMemo(() => generateCityIn(1000, 1000, seedFromId(gameId), 17), [gameId]);
+  const mapArt = cityMapFor(seedFromId(gameId));
   const tokenIds = policeTokens.map(t => t.citizenId);
   const registerChit = useChitFlip(positions);
   const carOnCrime =
@@ -118,9 +129,7 @@ export function GameSheet({
           inset: 0,
           pointerEvents: 'none',
           zIndex: 6,
-          opacity: 0.5,
-          backgroundImage: 'radial-gradient(oklch(0.5 0.04 60 / .09) 0.5px, transparent 0.5px)',
-          backgroundSize: '3px 3px'
+          ...paperGrain()
         }}
       />
       {/* пятна и износ */}
@@ -130,14 +139,41 @@ export function GameSheet({
           inset: 0,
           pointerEvents: 'none',
           zIndex: 6,
-          background:
-            'radial-gradient(circle 90px at 88% 8%, oklch(0.72 0.06 65 / .16), transparent 70%), radial-gradient(circle 60px at 12% 62%, oklch(0.7 0.05 60 / .13), transparent 70%), radial-gradient(ellipse 120% 60% at 50% 120%, oklch(0.45 0.03 60 / .12), transparent 70%)'
+          ...(TEX.paperWear
+            ? {
+                // лист износа выровнен к белому: multiply оставляет только кольцо от чашки,
+                // сгибы и пожелтевшие края, цвет бумаги остаётся токеном
+                background: `url(${TEX.paperWear}) center / 100% 100% no-repeat`,
+                mixBlendMode: 'multiply',
+                opacity: 0.8
+              }
+            : {
+                background:
+                  'radial-gradient(circle 90px at 88% 8%, oklch(0.72 0.06 65 / .16), transparent 70%), radial-gradient(circle 60px at 12% 62%, oklch(0.7 0.05 60 / .13), transparent 70%), radial-gradient(ellipse 120% 60% at 50% 120%, oklch(0.45 0.03 60 / .12), transparent 70%)'
+              })
         }}
       />
 
       {/* ---- ГОРОД ---- */}
       <div style={{ position: 'absolute', left: 0, top: 0, width: LAYOUT.city, height: LAYOUT.city }}>
-        {/* слой 1: арт города */}
+        {/* слой 1: арт города — гравюра (ART_BRIEF 5.5), без неё процедурный вектор */}
+        {mapArt ? (
+          <img
+            src={mapArt}
+            alt=""
+            draggable={false}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              display: 'block',
+              objectFit: 'cover',
+              // гравюру приглушаем к бумаге листа: жетоны и таблички должны читаться поверх
+              filter: 'sepia(.3) saturate(.75) contrast(.88) brightness(1.06)'
+            }}
+          />
+        ) : (
         <svg
           viewBox="0 0 1000 1000"
           preserveAspectRatio="none"
@@ -168,6 +204,19 @@ export function GameSheet({
             <rect key={`u${i}`} x={u.x} y={u.y} width={u.w} height={u.h} fill="oklch(0.862 0.026 80)" />
           ))}
         </svg>
+        )}
+        {/* светлая вуаль бумаги поверх гравюры: кварталы уходят на второй план */}
+        {mapArt && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              background: 'oklch(0.93 0.02 85 / .32)'
+            }}
+          />
+        )}
 
         {/* ночной слой: холодный полумрак наезжает на бумагу за 900 мс */}
         <div
@@ -182,6 +231,23 @@ export function GameSheet({
               'linear-gradient(180deg, oklch(0.3 0.06 285 / .82), oklch(0.24 0.05 285 / .88))'
           }}
         />
+
+        {/* дождь на стекле над картой: капли светятся через screen, чёрное прозрачно */}
+        {OVERLAY.rain && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 7,
+              pointerEvents: 'none',
+              background: `url(${OVERLAY.rain}) center / cover no-repeat`,
+              mixBlendMode: 'screen',
+              opacity: rain ? 0.42 : 0,
+              transition: 'opacity 1.4s ease-in-out'
+            }}
+          />
+        )}
 
         {/* слой 2: высечка районов */}
         <svg
@@ -257,6 +323,10 @@ export function GameSheet({
               building={buildings.find(b => b.districtX === x && b.districtY === y)}
               hasCar={detective?.x === x && detective?.y === y}
               crime={victims.find(v => v.districtX === x && v.districtY === y)}
+              crimePhoto={(() => {
+                const v = victims.find(c => c.districtX === x && c.districtY === y);
+                return v ? crimePhoto(victims, v) : undefined;
+              })()}
               selected={selectedDistrict?.x === x && selectedDistrict?.y === y}
               available={availableDistricts.some(d => d.x === x && d.y === y)}
               policeTokenIds={tokenIds}
@@ -268,6 +338,7 @@ export function GameSheet({
               registerChit={registerChit}
               onDistrictClick={onDistrictClick ? () => onDistrictClick(x, y) : undefined}
               onCitizenClick={onCitizenClick}
+              onCitizenInspect={onCitizenInspect}
             />
           ))}
         </div>
@@ -341,7 +412,30 @@ export function GameSheet({
           >
             МЕСТА ПРЕСТУПЛЕНИЙ · ПЯТОЕ ЗАКРЫВАЕТ ДЕЛО
           </div>
-          <div style={{ display: 'flex', gap: 7 }}>
+          <div style={{ display: 'flex', gap: 7, position: 'relative' }}>
+            {/* карточки жертв приколоты к листу красными кнопками */}
+            {PROPS.pushpin &&
+              victims.slice(0, KILLS_TO_WIN).map((v, i) => (
+                <img
+                  key={`pin-${v.citizenId}`}
+                  src={PROPS.pushpin}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    zIndex: 2,
+                    // в левом углу: по центру карточки подпись «НОЧЬ N»
+                    top: -6,
+                    left: i * (72 + 7) + 1,
+                    width: 15,
+                    height: 'auto',
+                    transform: `rotate(${i % 2 === 0 ? -6 : 8}deg)`,
+                    filter: 'drop-shadow(1px 2px 1px rgba(0,0,0,.35))',
+                    pointerEvents: 'none'
+                  }}
+                />
+              ))}
             {Array.from({ length: KILLS_TO_WIN }, (_, i) => {
               const victim = victims[i];
               const citizen = victim ? citizens.find(c => c.id === victim.citizenId) : undefined;
@@ -358,8 +452,11 @@ export function GameSheet({
                       : last
                         ? '1px dashed oklch(0.45 0.1 27 / .7)'
                         : '1px dashed oklch(0.5 0.03 55 / .55)',
+                    // снимок места проступает сквозь карточку, как выцветший отпечаток
                     background: citizen
-                      ? 'oklch(0.88 0.035 40)'
+                      ? crimePhotoByIndex(i)
+                        ? `linear-gradient(oklch(0.88 0.035 40 / .76), oklch(0.88 0.035 40 / .88)), url(${crimePhotoByIndex(i)}) center / cover, oklch(0.88 0.035 40)`
+                        : 'oklch(0.88 0.035 40)'
                       : last
                         ? 'oklch(0.88 0.02 40 / .4)'
                         : 'transparent',

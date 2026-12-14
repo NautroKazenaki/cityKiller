@@ -3,6 +3,7 @@ import type { Citizen, QuestionAttribute, QuestionValue } from '@citykiller/shar
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
 import { groupRing, monogram } from '@/design/city';
 import { ATTRIBUTE_LABELS, ATTRIBUTE_VALUES, GROUP_LABELS, questionText } from '@/lib/labels';
+import { leatherBackground } from '@/design/textures';
 
 interface QuestionDialogProps {
   citizen: Citizen | null;
@@ -40,8 +41,8 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
         onClick={e => e.stopPropagation()}
         style={{
           width: 560,
-          maxWidth: 'calc(100vw - 40px)',
-          background: 'oklch(0.225 0.013 55)',
+          maxWidth: 'calc(var(--stage-w, 100vw) - 40px)',
+          background: leatherBackground(),
           border: '1px solid oklch(0.3 0.015 55)',
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,

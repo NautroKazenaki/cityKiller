@@ -1,5 +1,6 @@
 import { MOTIVE_DESCRIPTORS } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
+import { motiveArt } from '@/design/motiveArt';
 
 interface MotivesPanelProps {
   /** Кандидаты, среди которых ровно один настоящий */
@@ -46,6 +47,7 @@ export function MotivesPanel({ motiveOptions, crossed, onToggle, compact }: Moti
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {motives.map(m => {
           const off = crossed.includes(m.id);
+          const art = motiveArt(m.id);
           return (
             <button
               key={m.id}
@@ -65,6 +67,41 @@ export function MotivesPanel({ motiveOptions, crossed, onToggle, compact }: Moti
                 transition: 'opacity .15s ease'
               }}
             >
+              {art ? (
+                // pulp-обложка мотива; вычеркнутый — выцветает и перечёркивается красным
+                <span
+                  style={{
+                    position: 'relative',
+                    width: 48,
+                    height: 64,
+                    flexShrink: 0,
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                    border: '1px solid oklch(0.4 0.02 60)',
+                    boxShadow: '0 2px 6px -2px rgba(0,0,0,.6)'
+                  }}
+                >
+                  <span
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: `url(${art}) center / cover no-repeat`,
+                      filter: off ? 'grayscale(1) brightness(.55)' : 'none',
+                      transition: 'filter .15s ease'
+                    }}
+                  />
+                  {off && (
+                    <svg
+                      viewBox="0 0 48 64"
+                      preserveAspectRatio="none"
+                      aria-hidden
+                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                    >
+                      <path d="M4 4L44 60M44 4L4 60" stroke="oklch(0.58 0.16 27)" strokeWidth={3} />
+                    </svg>
+                  )}
+                </span>
+              ) : (
               <span
                 style={{
                   width: 16,
@@ -85,7 +122,8 @@ export function MotivesPanel({ motiveOptions, crossed, onToggle, compact }: Moti
               >
                 {off ? '×' : ''}
               </span>
-              <span style={{ minWidth: 0 }}>
+              )}
+              <span style={{ minWidth: 0, alignSelf: 'center' }}>
                 <span
                   style={{
                     display: 'block',

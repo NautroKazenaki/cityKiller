@@ -1,18 +1,20 @@
 import type { ReactNode } from 'react';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
+import { deskBackground, leatherBackground } from '@/design/textures';
+import { DeskProps } from './DeskProps';
 
 /** Экран-заглушка на тёмном столе: лобби, ошибки подключения. */
 export function CenterCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div
       style={{
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
-        background: 'linear-gradient(180deg, oklch(0.2 0.012 55), oklch(0.165 0.011 55))',
+        background: deskBackground('oklch(0.2 0.012 55)', 'oklch(0.165 0.011 55)'),
         fontFamily: FONT.sans,
         color: P.ink,
         position: 'relative',
@@ -33,6 +35,7 @@ export function CenterCard({ title, children }: { title: string; children: React
           animation: 'ck-lamp 6s ease-in-out infinite'
         }}
       />
+      <DeskProps variant="card" />
       <div
         style={{
           position: 'relative',
@@ -40,7 +43,7 @@ export function CenterCard({ title, children }: { title: string; children: React
           width: 420,
           maxWidth: '100%',
           textAlign: 'center',
-          background: 'oklch(0.225 0.013 55)',
+          background: leatherBackground(),
           border: '1px solid oklch(0.3 0.015 55)',
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,

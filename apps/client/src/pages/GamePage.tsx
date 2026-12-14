@@ -7,12 +7,26 @@ import { KillerScreen } from '@/components/game/KillerScreen';
 import { CenterCard, NoirButton } from '@/components/game/shell/CenterCard';
 import { Lobby } from '@/components/game/shell/Lobby';
 import { FinalDialog, type FinalRow, type VerdictRow } from '@/components/game/FinalDialog';
+import { Stage } from '@/components/game/shell/Stage';
+import { ConnectionVeil } from '@/components/game/shell/ConnectionVeil';
+import { MorningPaper } from '@/components/game/MorningPaper';
+import { PhaseCut } from '@/components/game/PhaseCut';
+import { useGameAudio } from '@/hooks/useGameAudio';
 
 export function GamePage() {
+  return (
+    <Stage>
+      <GameContent />
+    </Stage>
+  );
+}
+
+function GameContent() {
   const { roomCode } = useParams({ from: '/game/$roomCode' });
   const room = useGameRoom(roomCode);
   const navigate = useNavigate();
   const toMenu = () => navigate({ to: '/' });
+  useGameAudio(room.view);
 
   if (!room.session) {
     return (
@@ -34,6 +48,11 @@ export function GamePage() {
         <NoirButton label="В меню" onClick={toMenu} />
       </CenterCard>
     );
+  }
+
+  // пока сервер не подтвердил вход — экран связи, а не мелькающее лобби
+  if (!room.joined) {
+    return <ConnectionVeil mode="connect" />;
   }
 
   const opponentRole = room.session.role === 'detective' ? 'killer' : 'detective';
@@ -149,7 +168,7 @@ export function GamePage() {
   ];
 
   return (
-    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
       {room.view.role === 'detective' ? (
         <DetectiveScreen
           view={room.view}
@@ -173,6 +192,9 @@ export function GamePage() {
         rows={finalRows}
         onMenu={toMenu}
       />
+      <MorningPaper view={room.view} />
+      <PhaseCut gameId={room.view.id} phase={room.view.phase} turnNumber={room.view.turnNumber} />
+      {!room.online && <ConnectionVeil mode="lost" delayMs={900} />}
     </div>
   );
 }

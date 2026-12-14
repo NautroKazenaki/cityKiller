@@ -25,8 +25,10 @@ export function useChitFlip(positions: CitizenPosition[]) {
       const prev = prevRects.current.get(id);
       const next = el.getBoundingClientRect();
       if (prev) {
-        const dx = prev.left - next.left;
-        const dy = prev.top - next.top;
+        // сцена масштабирована: экранные пиксели переводим в пиксели макета
+        const k = el.offsetWidth ? next.width / el.offsetWidth || 1 : 1;
+        const dx = (prev.left - next.left) / k;
+        const dy = (prev.top - next.top) / k;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
           const delay = order++ * STAGGER_MS;
           el.animate(

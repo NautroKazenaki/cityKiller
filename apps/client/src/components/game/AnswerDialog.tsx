@@ -1,7 +1,9 @@
 import type { Citizen, PendingQuestion } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
-import { groupRing, monogram } from '@/design/city';
+import { useTypewriter } from '@/hooks/useTypewriter';
+import { Portrait } from './Portrait';
 import { GROUP_LABELS, HEIGHT_SHORT } from '@/lib/labels';
+import { leatherBackground } from '@/design/textures';
 
 interface AnswerDialogProps {
   question: PendingQuestion | null;
@@ -36,8 +38,8 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
       <div
         style={{
           width: 520,
-          maxWidth: 'calc(100vw - 40px)',
-          background: 'oklch(0.225 0.013 55)',
+          maxWidth: 'calc(var(--stage-w, 100vw) - 40px)',
+          background: leatherBackground(),
           border: `1px solid ${mayLie ? 'oklch(0.42 0.09 300)' : 'oklch(0.3 0.015 55)'}`,
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,
@@ -81,26 +83,7 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
         </div>
 
         <div style={{ padding: 18, display: 'flex', gap: 14, alignItems: 'center' }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              flexShrink: 0,
-              borderRadius: 9999,
-              background: P.paper,
-              border: `3px solid ${groupRing(citizen.group)}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: SHADOW.card
-            }}
-          >
-            <span
-              style={{ fontFamily: FONT.display, fontSize: 24, fontWeight: 800, color: P.paperInk }}
-            >
-              {monogram(citizen.job)}
-            </span>
-          </div>
+          <Portrait citizen={citizen} size={52} ring={3} style={{ boxShadow: SHADOW.card }} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 600, color: P.ink }}>{citizen.job}</div>
             <div
@@ -128,7 +111,7 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
               color: P.ink
             }}
           >
-            «{text}»
+            <TypedQuestion key={question.id} text={`«${text}»`} />
           </p>
         </div>
 
@@ -233,5 +216,16 @@ function AnswerButton({
     >
       {label}
     </button>
+  );
+}
+
+/** Вопрос детектива печатается машинкой — так ощущается, что его задают прямо сейчас */
+function TypedQuestion({ text }: { text: string }) {
+  const { shown, done } = useTypewriter(text, { cps: 40 });
+  return (
+    <>
+      {shown}
+      {!done && <span style={{ opacity: 0.5 }}>▌</span>}
+    </>
   );
 }
