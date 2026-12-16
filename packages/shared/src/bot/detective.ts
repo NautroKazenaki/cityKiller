@@ -304,13 +304,21 @@ function districtPlanValue(
   d: District,
   abilities: number,
   exclude: number[],
-  usedBuildings: string[]
+  usedBuildings: string[],
+  beliefs?: Beliefs
 ): { value: number; heal: number | null } {
   const regular = districtValue(state, wh, d, abilities, exclude);
   const building = state.buildings.find(
     b => b.districtX === d.x && b.districtY === d.y && !usedBuildings.includes(b.id)
   );
   if (!building || abilities <= 0) return { value: regular, heal: null };
+
+  if (building.type === 'police' && beliefs) {
+    // жетон не занимает район допроса: после него можно спросить и здесь, и там, куда доедем
+    const token = bestTokenFrom(state, beliefs, d)?.gain ?? 0;
+    const hereBest = abilities >= 2 ? districtValue(state, wh, d, 1, exclude) : 0;
+    return { value: Math.max(regular, token + hereBest), heal: null };
+  }
 
   if (building.type === 'diner') {
     const neighbourGain = Math.max(
@@ -331,6 +339,96 @@ function districtPlanValue(
     if (scared && scared.gain > regular) return { value: scared.gain, heal: scared.id };
   }
   return { value: regular, heal: null };
+}
+
+// ==== жетон участка ====
+
+/** Энтропия распределения в битах (веса не обязаны быть нормированы) */
+function entropyOf(weights: number[]): number {
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (total <= 0) return 0;
+  let h = 0;
+  for (const w of weights) {
+    if (w <= 0) continue;
+    const p = w / total;
+    h -= p * Math.log2(p);
+  }
+  return h;
+}
+
+/**
+ * Во сколько раз бит о мотиве ценнее бита о личности. Обвинение верно, только
+ * если угаданы и профессия, и мотив, поэтому обе неопределённости в одной валюте.
+ */
+const MOTIVE_BIT_WEIGHT = 1;
+
+/** Что детектив знает сейчас: подозреваемые и мотивы с вероятностями */
+interface Beliefs {
+  wh: WeightedHypotheses;
+  killer: Map<number, number>;
+  motives: Map<string, number>;
+}
+
+function beliefsOf(state: GameState, wh: WeightedHypotheses = weighHypotheses(state)): Beliefs {
+  return { wh, killer: killerMarginal(wh), motives: motiveProbabilities(state) };
+}
+
+/**
+ * Сколько бит даст честный вопрос жетона «можешь убить X прямо сейчас?», если
+ * машина стоит в car. «Да» вычёркивает мотивы, которые запрещают X, и снимает
+ * подозрение с самого X. «Нет» — либо мотив запрещает, либо X и есть убийца.
+ * В районе машины ответ всегда «нет» — там жетон ничего не скажет.
+ */
+function tokenGain(state: GameState, b: Beliefs, citizenId: number, car: District): number {
+  const pos = positionOf(state, citizenId);
+  if (!pos || pos.isDead || (pos.districtX === car.x && pos.districtY === car.y)) return 0;
+  const at: GameState = { ...state, detective: car };
+  const pk = b.killer.get(citizenId) ?? 0;
+
+  const ids = [...b.motives.keys()];
+  const prior = ids.map(id => b.motives.get(id) ?? 0);
+  const yesJoint = ids.map((id, i) => {
+    const allowed = motiveAllowsNow(at, id, citizenId);
+    const a = allowed === null ? 0.5 : allowed ? 1 : 0;
+    return prior[i] * a * (1 - pk);
+  });
+  const noJoint = prior.map((p, i) => p - yesJoint[i]);
+  const pYes = yesJoint.reduce((s, w) => s + w, 0);
+  const pNo = 1 - pYes;
+
+  const killerNow = [...b.killer.values()];
+  const motiveNow = entropyOf(prior);
+  const before = entropyOf(killerNow) + MOTIVE_BIT_WEIGHT * motiveNow;
+
+  // «да»: X не убийца; «нет»: вес X растёт до pk / pNo, остальные делят остаток
+  const killerYes: number[] = [];
+  const killerNo: number[] = [];
+  const restNo = pk < 1 && pNo > 0 ? (1 - pk / pNo) / (1 - pk) : 0;
+  for (const [id, w] of b.killer) {
+    if (id === citizenId) {
+      killerNo.push(pNo > 0 ? pk / pNo : w);
+    } else {
+      killerYes.push(w);
+      killerNo.push(w * restNo);
+    }
+  }
+  const after =
+    pYes * (entropyOf(killerYes) + MOTIVE_BIT_WEIGHT * entropyOf(yesJoint)) +
+    pNo * (entropyOf(killerNo) + MOTIVE_BIT_WEIGHT * entropyOf(noJoint));
+  return Math.max(0, before - after);
+}
+
+/** Лучший житель для жетона, если машина стоит в районе участка d */
+function bestTokenFrom(state: GameState, b: Beliefs, d: District): { citizenId: number; gain: number } | null {
+  let best: { citizenId: number; gain: number } | null = null;
+  for (const n of getNeighbors(d.x, d.y)) {
+    for (const p of aliveCitizensIn(state.positions, n.x, n.y)) {
+      if (state.policeTokens.some(t => t.citizenId === p.citizenId)) continue;
+      const gain = tokenGain(state, b, p.citizenId, d);
+      if (!best || gain > best.gain) best = { citizenId: p.citizenId, gain };
+    }
+  }
+  return best;
 }
 
 /** Ценность района: сумма лучших вопросов к его жителям на оставшиеся действия */
@@ -523,6 +621,11 @@ function placeCar(state: GameState): GameCommand {
   return { type: 'detective:placeCar', x: best.x, y: best.y };
 }
 
+/**
+ * Расселение с места преступления: перебираем, куда отправить каждого (их не
+ * больше двух-трёх). Цель та же, что в фазе Города: меньше законных жертв
+ * следующей ночью и больше честных свидетелей там, куда машина доедет днём.
+ */
 export function decideRelocation(state: GameState): RelocateCommand {
   const crime = state.lastCrimeDistrict!;
   const stranded = aliveCitizensIn(state.positions, crime.x, crime.y);
@@ -534,12 +637,59 @@ export function decideRelocation(state: GameState): RelocateCommand {
   const room = new Map(
     pool.map(d => [`${d.x},${d.y}`, MAX_CITIZENS_PER_DISTRICT - aliveCitizensIn(state.positions, d.x, d.y).length])
   );
-  const moves = stranded.map(p => {
-    const target = pool.find(d => (room.get(`${d.x},${d.y}`) ?? 0) > 0) ?? pool[0];
-    room.set(`${target.x},${target.y}`, (room.get(`${target.x},${target.y}`) ?? 0) - 1);
-    return { citizenId: p.citizenId, toX: target.x, toY: target.y };
-  });
-  return { type: 'detective:relocate', moves };
+
+  const car = state.detective ?? crime;
+  const probabilities = motiveProbabilities(state);
+  const wh = weighHypotheses(state);
+  const gain = new Map<number, number>();
+  for (const c of state.citizens) if (isAlive(state, c.id)) gain.set(c.id, bestQuestionFor(state, wh, c.id)?.gain ?? 0);
+  const reach = allDistricts().filter(d => distance(car, d) <= 2);
+
+  let best: RelocateCommand['moves'] | null = null;
+  let bestScore = -Infinity;
+  const current: RelocateCommand['moves'] = [];
+  const score = (moves: RelocateCommand['moves']): number => {
+    const positions = positionsAfter(state, moves);
+    let info = 0;
+    for (const d of reach) {
+      const gains = positions
+        .filter(p => !p.isDead && !p.isScared && p.districtX === d.x && p.districtY === d.y)
+        .map(p => gain.get(p.citizenId) ?? 0)
+        .sort((a, b) => b - a);
+      info = Math.max(info, (gains[0] ?? 0) + (gains[1] ?? 0));
+    }
+    return -expectedTargets(state, positions, car, probabilities) + info * 0.5;
+  };
+  const walk = (i: number): void => {
+    if (i === stranded.length) {
+      const s = score(current);
+      if (s > bestScore) {
+        bestScore = s;
+        best = [...current];
+      }
+      return;
+    }
+    for (const d of pool) {
+      const key = `${d.x},${d.y}`;
+      if ((room.get(key) ?? 0) <= 0) continue;
+      room.set(key, (room.get(key) ?? 0) - 1);
+      current.push({ citizenId: stranded[i].citizenId, toX: d.x, toY: d.y });
+      walk(i + 1);
+      current.pop();
+      room.set(key, (room.get(key) ?? 0) + 1);
+    }
+  };
+  walk(0);
+
+  if (!best) {
+    // мест не хватило (так не бывает по правилам) — по первому свободному, как раньше
+    best = stranded.map(p => {
+      const target = pool.find(d => (room.get(`${d.x},${d.y}`) ?? 0) > 0) ?? pool[0];
+      room.set(`${target.x},${target.y}`, (room.get(`${target.x},${target.y}`) ?? 0) - 1);
+      return { citizenId: p.citizenId, toX: target.x, toY: target.y };
+    });
+  }
+  return { type: 'detective:relocate', moves: best };
 }
 
 function liveTokenQuestion(state: GameState): GameCommand | null {
@@ -553,19 +703,19 @@ function decideDay(state: GameState): GameCommand {
   if (tokenQuestion) return tokenQuestion;
 
   const wh = weighHypotheses(state);
-  const hs = wh.hs;
-  if (certainAccusation(state, hs)) return { type: 'detective:accuse', ...chooseAccusation(state) };
-  // убийца уже вычислен — вопросы о признаках больше ничего не дадут, ждём фактов о мотиве
-  if (distinctKillers(hs) <= 1 || !state.detective) return parkingMove(state) ?? endTurn;
+  if (certainAccusation(state, wh.hs)) return { type: 'detective:accuse', ...chooseAccusation(state) };
+  if (!state.detective) return endTurn;
 
+  // Подозреваемые и мотивы в одной валюте — битах. Когда убийца уже вычислен,
+  // вопросы о признаках ничего не дают, и вся ценность дня — в жетонах на мотив
+  const beliefs = beliefsOf(state, wh);
   const car = state.detective;
   const turn = state.turn;
   const canAskHere =
     turn.abilitiesLeft > 0 && (!turn.questionedDistrict || same(turn.questionedDistrict, car));
   const herePlan = canAskHere
-    ? districtPlanValue(state, wh, car, turn.abilitiesLeft, turn.questionedCitizenIds, turn.usedBuildingIds)
+    ? districtPlanValue(state, wh, car, turn.abilitiesLeft, turn.questionedCitizenIds, turn.usedBuildingIds, beliefs)
     : { value: 0, heal: null };
-  const hereValue = herePlan.value;
 
   // Больница выгоднее допросов здесь: лечить надо первым действием, иначе на
   // «вылечить и сразу спросить» не хватит действий
@@ -580,27 +730,15 @@ function decideDay(state: GameState): GameCommand {
     };
   }
 
-  // пока мотив не ясен, участок ценен сам по себе: жетон проверяет мотивы честно
-  const motiveOpen = motiveScores(state).filter(s => s.consistent).length > 1;
-  const policeBonus = (d: District) =>
-    motiveOpen &&
-    state.buildings.some(
-      b => b.type === 'police' && b.districtX === d.x && b.districtY === d.y && !turn.usedBuildingIds.includes(b.id)
-    )
-      ? 0.3
-      : 0;
-
   // ехать стоит, пока в этот ход ещё никого не спрашивали: допрос держит машину в одном районе
   if (turn.movesLeft > 0 && turn.abilitiesLeft > 0 && !turn.questionedDistrict) {
     let target: District | null = null;
-    let targetValue = hereValue + policeBonus(car);
+    let targetValue = herePlan.value;
     for (const d of allDistricts()) {
       const dist = distance(car, d);
       if (dist === 0 || dist > turn.movesLeft) continue;
       const value =
-        districtPlanValue(state, wh, d, turn.abilitiesLeft, [], turn.usedBuildingIds).value +
-        policeBonus(d) -
-        dist * 0.01;
+        districtPlanValue(state, wh, d, turn.abilitiesLeft, [], turn.usedBuildingIds, beliefs).value - dist * 0.01;
       if (value > targetValue + 0.05) {
         targetValue = value;
         target = d;
@@ -612,15 +750,15 @@ function decideDay(state: GameState): GameCommand {
     }
   }
 
+  // Здесь: лучшее из допроса, жетона, закусочной и больницы
+  const options: Array<{ gain: number; cmd: GameCommand }> = [];
   if (canAskHere) {
     const pick = bestQuestionAmong(state, wh, askableIn(state, car, turn.questionedCitizenIds));
-    if (pick && pick.gain > 0.01) {
-      return {
-        type: 'detective:question',
-        citizenId: pick.citizenId,
-        attribute: pick.attribute,
-        value: pick.value
-      };
+    if (pick) {
+      options.push({
+        gain: pick.gain,
+        cmd: { type: 'detective:question', citizenId: pick.citizenId, attribute: pick.attribute, value: pick.value }
+      });
     }
   }
 
@@ -635,60 +773,41 @@ function decideDay(state: GameState): GameCommand {
         .map(p => ({ id: p.citizenId, gain: bestQuestionFor(state, wh, p.citizenId)?.gain ?? 0 }))
         .sort((a, b) => b.gain - a.gain)[0];
       if (scared && scared.gain > 0.3) {
-        return {
-          type: 'detective:useBuilding',
-          buildingId: building.id,
-          payload: { kind: 'hospital', citizenId: scared.id }
-        };
+        options.push({
+          gain: scared.gain,
+          cmd: { type: 'detective:useBuilding', buildingId: building.id, payload: { kind: 'hospital', citizenId: scared.id } }
+        });
       }
     }
     if (building.type === 'diner') {
-      const pick = bestQuestionAmong(
-        state,
-        wh,
-        nearby.flatMap(n => askableIn(state, n))
-      );
-      if (pick && pick.gain > 0.01) {
-        return {
-          type: 'detective:useBuilding',
-          buildingId: building.id,
-          payload: { kind: 'diner', citizenId: pick.citizenId, attribute: pick.attribute, value: pick.value }
-        };
+      const pick = bestQuestionAmong(state, wh, nearby.flatMap(n => askableIn(state, n)));
+      if (pick) {
+        options.push({
+          gain: pick.gain,
+          cmd: {
+            type: 'detective:useBuilding',
+            buildingId: building.id,
+            payload: { kind: 'diner', citizenId: pick.citizenId, attribute: pick.attribute, value: pick.value }
+          }
+        });
       }
     }
     if (building.type === 'police') {
-      // Жетон туда, где ответ скажет больше всего: «мог убить» оправдывает
-      // подозреваемого и отсекает мотивы, которые запрещали эту жертву. В районе
-      // машины ответ всегда «нет» — туда класть бессмысленно
-      const weights = killerMarginal(wh);
-      const openMotives = motiveScores(state)
-        .filter(s => s.consistent)
-        .map(s => s.id);
-      const score = (id: number) => {
-        let allow = 0;
-        for (const m of openMotives) if (motiveAllowsNow(state, m, id) !== false) allow++;
-        const split = Math.min(allow, openMotives.length - allow) / Math.max(1, openMotives.length);
-        return (weights.get(id) ?? 0) + split;
-      };
-      const suspect = nearby
-        .flatMap(d => aliveCitizensIn(state.positions, d.x, d.y))
-        .map(p => p.citizenId)
-        .filter(id => !state.policeTokens.some(t => t.citizenId === id))
-        .map(id => ({ id, s: score(id) }))
-        .filter(x => x.s > 0.05)
-        .sort((a, b) => b.s - a.s)[0]?.id;
-      if (suspect !== undefined) {
-        return {
-          type: 'detective:useBuilding',
-          buildingId: building.id,
-          payload: { kind: 'police', citizenId: suspect }
-        };
+      const token = bestTokenFrom(state, beliefs, car);
+      if (token) {
+        options.push({
+          gain: token.gain,
+          cmd: { type: 'detective:useBuilding', buildingId: building.id, payload: { kind: 'police', citizenId: token.citizenId } }
+        });
       }
     }
   }
 
+  const best = options.sort((a, b) => b.gain - a.gain)[0];
+  if (best && best.gain > 0.01) return best.cmd;
   return parkingMove(state) ?? endTurn;
 }
+
 
 // ==== защита: сколько жертв останется у убийцы ====
 
