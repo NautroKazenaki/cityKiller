@@ -11,7 +11,7 @@ import type {
   QuestionAttribute
 } from '../types';
 import { enumerateGroupMoves, positionsAfter } from './common';
-import { citizenQuestionGain, weighHypotheses } from './detective';
+import { citizenQuestionGain, motiveProbabilities, weighHypotheses } from './detective';
 
 const ATTRS: QuestionAttribute[] = ['sex', 'age', 'size', 'height'];
 
@@ -37,6 +37,10 @@ const W = {
   police: 6,
   /** свой лжец рядом с местом преступления: его спросят — он соврёт */
   liarNear: 2,
+  /** за каждый мотив из списка, который тоже разрешал бы эту жертву */
+  ambiguity: 6,
+  /** за уверенность детектива в настоящем мотиве наутро (0…1) */
+  motiveExposure: 100,
   /** жертвы в пределах этого отставания от лучшей считаются равными — выбор случайный */
   margin: 2,
   /** доля ночей с блефом испугом и убийством своего помощника */
@@ -66,11 +70,11 @@ function districtsWithin(from: District, radius: number): District[] {
   return list;
 }
 
-/** Сколько целей останется у мотива, если убить именно этого жителя */
-function targetsAfterKill(state: GameState, victimId: number): number {
+/** Состояние наутро после убийства этого жителя — как его увидит детектив */
+function stateAfterKill(state: GameState, victimId: number): GameState | null {
   const next = clone(state);
   const pos = next.positions.find(p => p.citizenId === victimId);
-  if (!pos) return 0;
+  if (!pos) return null;
   pos.isDead = true;
   next.killsCount += 1;
   next.victims.push({
@@ -87,7 +91,7 @@ function targetsAfterKill(state: GameState, victimId: number): number {
   next.lastCrimeDistrict = { x: pos.districtX, y: pos.districtY };
   // после убийства машина детектива уезжает на место преступления
   next.detective = { x: pos.districtX, y: pos.districtY };
-  return getValidKillTargets(next).length;
+  return next;
 }
 
 /** Расстояние в кварталах от жителя до полицейской машины */
@@ -222,11 +226,21 @@ function liarsNear(state: GameState, eyes: DetectiveEyes, from: District, silenc
 /** Прежняя оценка жертвы: будущие цели, неочевидность мотива, машина подальше от себя */
 function victimBaseScore(state: GameState, id: number, decoy: Citizen | null, spareAllies: boolean): number {
   const citizen = state.citizens.find(c => c.id === id)!;
-  const future = targetsAfterKill(state, id);
+  const after = stateAfterKill(state, id);
+  const future = after ? getValidKillTargets(after).length : 0;
   const ambiguity = motiveAmbiguity(state, id);
+  // Насколько наутро детектив будет уверен в настоящем мотиве — по его же модели.
+  // Узкий мотив выдаёт себя рисунком жертв, и лучше убить так, чтобы рисунок
+  // подходил под чужой мотив из списка
+  const exposure = after ? motiveProbabilities(after).get(state.killer.motiveId) ?? 0 : 0;
   // машина детектива уедет на место преступления — уводим её от себя
   const awayFromMe = distanceBetween(state, id, state.killer.citizenId);
-  let score = future * 8 + ambiguity * 6 + awayFromMe * 4 + distanceToCar(state, id);
+  let score =
+    future * 8 +
+    ambiguity * W.ambiguity -
+    exposure * W.motiveExposure +
+    awayFromMe * 4 +
+    distanceToCar(state, id);
   if (decoy && id === decoy.id) score -= 1000; // легенду не трогаем
   if (spareAllies && citizen.group === state.killer.allyGroup) score -= 15; // помощники нужны живыми
   return score;
