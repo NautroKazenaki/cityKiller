@@ -57,8 +57,8 @@ function Board({
           alignItems: 'center',
           gap: 7,
           fontFamily: FONT.mono,
-          fontSize: 10,
-          letterSpacing: '0.22em',
+          fontSize: 11,
+          letterSpacing: '0.15em',
           color: P.gold,
           marginBottom: 8
         }}
@@ -120,8 +120,8 @@ function Board({
                       style={{
                         flexShrink: 0,
                         fontFamily: FONT.mono,
-                        fontSize: 9,
-                        letterSpacing: '0.12em',
+                        fontSize: 11,
+                        letterSpacing: 0,
                         padding: '1px 5px',
                         borderRadius: 2,
                         border: '1px solid oklch(0.38 0.015 55)',
@@ -132,7 +132,7 @@ function Board({
                     </span>
                   )}
                   {mine && (
-                    <span style={{ flexShrink: 0, fontFamily: FONT.mono, fontSize: 9, letterSpacing: '0.12em', color: P.gold }}>
+                    <span style={{ flexShrink: 0, fontFamily: FONT.mono, fontSize: 11, letterSpacing: 0, color: P.gold }}>
                       ВЫ
                     </span>
                   )}
@@ -162,7 +162,7 @@ function Board({
                   >
                     {Math.round(e.winRate * 100)}%
                   </span>
-                  <span style={{ display: 'block', fontFamily: FONT.mono, fontSize: 10, color: INK.muted }}>
+                  <span style={{ display: 'block', fontFamily: FONT.mono, fontSize: 11, color: INK.muted }}>
                     {e.wins}/{e.games}
                   </span>
                 </span>

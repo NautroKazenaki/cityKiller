@@ -11,7 +11,7 @@ import type {
   QuestionAttribute
 } from '../types';
 import { enumerateGroupMoves, positionsAfter } from './common';
-import { citizenQuestionGain, motiveProbabilities, weighHypotheses } from './detective';
+import { citizenQuestionGain, killerMarginal, motiveProbabilities, weighHypotheses } from './detective';
 
 const ATTRS: QuestionAttribute[] = ['sex', 'age', 'size', 'height'];
 
@@ -41,12 +41,22 @@ const W = {
   ambiguity: 6,
   /** за уверенность детектива в настоящем мотиве наутро (0…1) */
   motiveExposure: 100,
+  /** за уверенность детектива в том, что убийца — это я (0…1) */
+  selfExposure: 250,
   /** жертвы в пределах этого отставания от лучшей считаются равными — выбор случайный */
   margin: 2,
   /** доля ночей с блефом испугом и убийством своего помощника */
   bluffScare: 0.12,
   bluffKill: 0.08
 };
+
+/**
+ * Как часто, по мнению детектива, лгут те, кому можно. Каждый судит по-своему:
+ * кто-то верит всему, кто-то никому. Ровно половина — самая безопасная ставка:
+ * убийца не подстраивается под одного противника и не становится предсказуемым
+ * ни в правде, ни во лжи.
+ */
+const ASSUMED_LIE_RATE = 0.5;
 
 function clone(state: GameState): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
@@ -92,6 +102,11 @@ function stateAfterKill(state: GameState, victimId: number): GameState | null {
   // после убийства машина детектива уезжает на место преступления
   next.detective = { x: pos.districtX, y: pos.districtY };
   return next;
+}
+
+/** Насколько детектив подозревает самого убийцу: 0…1, по его же модели */
+export function selfSuspicion(state: GameState): number {
+  return killerMarginal(weighHypotheses(state, ASSUMED_LIE_RATE)).get(state.killer.citizenId) ?? 0;
 }
 
 /** Расстояние в кварталах от жителя до полицейской машины */
@@ -166,7 +181,7 @@ interface DetectiveEyes {
 }
 
 function detectiveEyes(state: GameState): DetectiveEyes {
-  const wh = weighHypotheses(state);
+  const wh = weighHypotheses(state, ASSUMED_LIE_RATE);
   const gain = new Map<number, number>();
   for (const c of state.citizens) {
     if (isAlive(state, c.id)) gain.set(c.id, citizenQuestionGain(state, wh, c.id));
@@ -223,7 +238,7 @@ function liarsNear(state: GameState, eyes: DetectiveEyes, from: District, silenc
 
 // ==== ночь ====
 
-/** Прежняя оценка жертвы: будущие цели, неочевидность мотива, машина подальше от себя */
+/** Оценка жертвы без угрозы дня: будущие цели, неочевидность мотива и самого себя */
 function victimBaseScore(state: GameState, id: number, decoy: Citizen | null, spareAllies: boolean): number {
   const citizen = state.citizens.find(c => c.id === id)!;
   const after = stateAfterKill(state, id);
@@ -233,12 +248,16 @@ function victimBaseScore(state: GameState, id: number, decoy: Citizen | null, sp
   // Узкий мотив выдаёт себя рисунком жертв, и лучше убить так, чтобы рисунок
   // подходил под чужой мотив из списка
   const exposure = after ? motiveProbabilities(after).get(state.killer.motiveId) ?? 0 : 0;
+  // Каждый убитый подозреваемый сужает круг: сколько подозрений останется на мне,
+  // если убить именно этого. Пусть живут те, на кого детектив думает зря
+  const suspicion = after ? selfSuspicion(after) : 0;
   // машина детектива уедет на место преступления — уводим её от себя
   const awayFromMe = distanceBetween(state, id, state.killer.citizenId);
   let score =
     future * 8 +
     ambiguity * W.ambiguity -
-    exposure * W.motiveExposure +
+    exposure * W.motiveExposure -
+    suspicion * W.selfExposure +
     awayFromMe * 4 +
     distanceToCar(state, id);
   if (decoy && id === decoy.id) score -= 1000; // легенду не трогаем
@@ -373,13 +392,34 @@ export function decideNight(state: GameState): NightCommand {
  * Ответ на допрос. За обычного жителя движок всё равно заставит сказать правду,
  * поэтому решение нужно только за себя и за группу-помощника.
  *
- * Лжём не наугад, а «в образ» подставного жителя: отвечаем так, будто убийца —
- * это он. Простое отрицание своих признаков выдаёт себя на признаках с тремя
- * значениями: на «убийце 20?» и «убийце 60?» пришлось бы ответить «да» дважды.
- * Легенда же даёт связный портрет, который не противоречит сам себе.
+ * Примеряем оба ответа на модель детектива и берём тот, после которого он
+ * меньше подозревает нас. Иногда это правда: ложь, которую опровергнет честный
+ * сосед, выдаёт и лжеца, и его группу. Когда разницы нет, отвечаем «в образ»
+ * подставного жителя — будто убийца это он: выходит связный портрет.
  */
 export function decideAnswer(state: GameState, question: PendingQuestion): boolean {
   if (question.mustBeHonest) return question.truth;
+
+  const suspicionAfter = (answer: boolean) =>
+    selfSuspicion({
+      ...state,
+      pendingQuestion: null,
+      answers: [
+        ...state.answers,
+        {
+          id: question.id,
+          citizenId: question.citizenId,
+          attribute: question.attribute,
+          value: question.value,
+          answer,
+          viaDiner: question.viaDiner,
+          turnNumber: state.turnNumber
+        }
+      ]
+    });
+  const yes = suspicionAfter(true);
+  const no = suspicionAfter(false);
+  if (Math.abs(yes - no) > 1e-6) return yes < no;
 
   const decoy = chooseDecoy(state);
   if (decoy) return decoy[question.attribute] === question.value;

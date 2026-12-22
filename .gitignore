@@ -16,6 +16,9 @@ dist-ssr
 # SQLite databases
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
+/data/
 apps/server/data
 
 # Editor directories and files

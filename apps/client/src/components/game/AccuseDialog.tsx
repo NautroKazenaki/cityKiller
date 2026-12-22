@@ -13,6 +13,8 @@ import { Portrait } from './Portrait';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
 import { leatherBackground } from '@/design/textures';
 import { motiveArt } from '@/design/motiveArt';
+import { useDialog } from '@/hooks/useDialog';
+import { useStage } from '@/hooks/useStage';
 
 interface AccuseDialogProps {
   open: boolean;
@@ -64,6 +66,10 @@ export function AccuseDialog({
   const [job, setJob] = useState<string | null>(null);
   const [motiveId, setMotiveId] = useState<string | null>(null);
   const [journalOpen, setJournalOpen] = useState(false);
+  const { compact, portrait } = useStage();
+  const box = useDialog<HTMLDivElement>(open, onClose);
+  // на узком экране двум колонкам не разойтись: журнал открывается вместо списка
+  const narrow = compact && portrait;
 
   if (!open) return null;
   const motives = MOTIVE_DESCRIPTORS.filter(m => motiveOptions.includes(m.id));
@@ -82,19 +88,24 @@ export function AccuseDialog({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 24,
+        padding: compact ? 6 : 24,
         background: 'oklch(0.12 0.01 55 / .82)',
         backdropFilter: 'blur(2px)'
       }}
       onClick={forced ? undefined : onClose}
     >
       <div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-label="Обвинение"
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
         style={{
           width: journalOpen ? 1320 : 900,
           maxWidth: '100%',
           transition: 'width .2s ease',
-          maxHeight: 'calc(var(--stage-h, 100vh) - 48px)',
+          maxHeight: `calc(var(--stage-h, 100vh) - ${compact ? 12 : 48}px)`,
           display: 'flex',
           flexDirection: 'column',
           background: leatherBackground(),
@@ -118,8 +129,8 @@ export function AccuseDialog({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 10,
-              letterSpacing: '0.26em',
+              fontSize: 11,
+              letterSpacing: '0.18em',
               color: 'oklch(0.82 0.1 30)'
             }}
           >
@@ -129,8 +140,8 @@ export function AccuseDialog({
             <span
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 9.5,
-                letterSpacing: '0.14em',
+                fontSize: 11,
+                letterSpacing: '0.04em',
                 padding: '3px 7px',
                 borderRadius: 2,
                 background: P.blood,
@@ -142,6 +153,8 @@ export function AccuseDialog({
           )}
         </div>
 
+        {/* на телефоне каждая строка на счету: суть уже в заголовке «одна попытка» */}
+        {!compact && (
         <div style={{ padding: '16px 18px 0', flexShrink: 0 }}>
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: 'oklch(0.78 0.03 30)' }}>
             {forced
@@ -149,9 +162,18 @@ export function AccuseDialog({
               : 'Назовите профессию убийцы и его мотив. Ошибка в любом из пунктов означает поражение.'}
           </p>
         </div>
+        )}
 
         <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
-        <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: 18 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflowY: 'auto',
+            padding: compact ? 12 : 18,
+            display: narrow && journalOpen ? 'none' : 'block'
+          }}
+        >
           <Label text={`ЖЕРТВЫ · ${victims.length}`} />
           <div style={{ display: 'flex', gap: 6, marginBottom: 18, flexWrap: 'wrap' }}>
             {victims.map((v, i) => {
@@ -188,7 +210,7 @@ export function AccuseDialog({
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontFamily: FONT.mono,
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: 600,
                         color: 'oklch(0.97 0.03 30)'
                       }}
@@ -267,8 +289,8 @@ export function AccuseDialog({
                         background: 'oklch(0.32 0.06 250)',
                         color: 'oklch(0.94 0.04 250)',
                         fontFamily: FONT.mono,
-                        fontSize: 10,
-                        letterSpacing: '0.1em',
+                        fontSize: 11,
+                        letterSpacing: '0.04em',
                         cursor: 'pointer'
                       }}
                     >
@@ -284,8 +306,8 @@ export function AccuseDialog({
                     <span
                       style={{
                         fontFamily: FONT.mono,
-                        fontSize: 9.5,
-                        letterSpacing: '0.1em',
+                        fontSize: 11,
+                        letterSpacing: 0,
                         padding: '2px 6px',
                         borderRadius: 2,
                         flexShrink: 0,
@@ -308,7 +330,7 @@ export function AccuseDialog({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
+              gridTemplateColumns: `repeat(${narrow ? 2 : 3}, minmax(0, 1fr))`,
               gap: 6,
               marginBottom: 18
             }}
@@ -321,6 +343,7 @@ export function AccuseDialog({
               return (
                 <button
                   key={c.id}
+                  aria-pressed={on}
                   onClick={() => setJob(c.job)}
                   style={{
                     display: 'flex',
@@ -337,7 +360,7 @@ export function AccuseDialog({
                 >
                   <Portrait
                     citizen={c}
-                    size={44}
+                    size={compact ? 34 : 44}
                     ring={on ? 3 : 2}
                     scared={scared}
                     style={on ? { boxShadow: '0 0 0 2px oklch(0.6 0.16 27)' } : undefined}
@@ -360,7 +383,7 @@ export function AccuseDialog({
                       style={{
                         display: 'block',
                         fontFamily: FONT.mono,
-                        fontSize: 10.5,
+                        fontSize: 11,
                         color: 'oklch(0.68 0.014 80)',
                         marginTop: 2
                       }}
@@ -384,7 +407,7 @@ export function AccuseDialog({
           </div>
 
           <Label text={`КАКОВ МОТИВ · ОДИН ИЗ ${motives.length} НАСТОЯЩИЙ`} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${narrow ? 1 : 2}, minmax(0, 1fr))`, gap: 6 }}>
             {motives.map(m => {
               const on = motiveId === m.id;
               const crossed = crossedMotives.includes(m.id) && !on;
@@ -392,6 +415,7 @@ export function AccuseDialog({
               return (
                 <button
                   key={m.id}
+                  aria-pressed={on}
                   onClick={() => setMotiveId(m.id)}
                   style={{
                     display: 'flex',
@@ -454,11 +478,11 @@ export function AccuseDialog({
         {journalOpen && (
           <div
             style={{
-              width: 420,
+              width: narrow ? '100%' : compact ? 340 : 460,
               flexShrink: 0,
-              borderLeft: '1px solid oklch(0.3 0.015 55)',
+              borderLeft: narrow ? 'none' : '1px solid oklch(0.3 0.015 55)',
               overflowY: 'auto',
-              padding: 18,
+              padding: compact ? 12 : 18,
               background: 'oklch(0.2 0.012 55)'
             }}
           >
@@ -470,18 +494,21 @@ export function AccuseDialog({
 
         <div
           style={{
-            padding: 18,
+            padding: compact ? 10 : 18,
             borderTop: '1px solid oklch(0.28 0.015 55)',
             display: 'flex',
+            flexWrap: narrow ? 'wrap' : 'nowrap',
             gap: 9,
             flexShrink: 0
           }}
         >
           <button
             onClick={() => setJournalOpen(v => !v)}
+            aria-expanded={journalOpen}
             style={{
-              width: 150,
-              height: 50,
+              flex: narrow ? 1 : undefined,
+              width: compact ? 130 : 170,
+              height: compact ? 42 : 50,
               borderRadius: 4,
               border: `1px solid ${journalOpen ? 'oklch(0.5 0.1 76)' : 'oklch(0.36 0.015 55)'}`,
               background: journalOpen ? 'oklch(0.3 0.05 78)' : 'transparent',
@@ -492,15 +519,16 @@ export function AccuseDialog({
               cursor: 'pointer'
             }}
           >
-            {journalOpen ? '← СКРЫТЬ ЖУРНАЛ' : 'ЖУРНАЛ →'}
+            {journalOpen ? 'СКРЫТЬ ЖУРНАЛ' : 'ЖУРНАЛ'}
           </button>
           {/* после пятого убийства отменить обвинение нельзя, но вернуться к карте — можно */}
           <button
             onClick={onClose}
             title={forced ? 'Посмотреть карту — обвинение никуда не денется' : undefined}
             style={{
-              width: 130,
-              height: 50,
+              flex: narrow ? 1 : undefined,
+              width: compact ? 100 : 130,
+              height: compact ? 42 : 50,
               borderRadius: 4,
               border: '1px solid oklch(0.36 0.015 55)',
               background: 'transparent',
@@ -517,8 +545,8 @@ export function AccuseDialog({
             disabled={!ready}
             onClick={() => ready && onSubmit(job!, motiveId!)}
             style={{
-              flex: 1,
-              height: 50,
+              flex: narrow ? '1 0 100%' : 1,
+              height: compact ? 44 : 50,
               borderRadius: 4,
               border: 'none',
               background: ready
@@ -526,10 +554,10 @@ export function AccuseDialog({
                 : 'oklch(0.3 0.02 60)',
               color: ready ? 'oklch(0.97 0.03 30)' : 'oklch(0.5 0.014 80)',
               fontFamily: FONT.display,
-              fontSize: 22,
+              fontSize: compact ? 18 : 22,
               fontWeight: 800,
               textTransform: 'uppercase',
-              letterSpacing: '0.09em',
+              letterSpacing: compact ? '0.04em' : '0.09em',
               cursor: ready ? 'pointer' : 'not-allowed',
               boxShadow: ready ? '0 3px 0 oklch(0.34 0.12 27)' : 'none'
             }}
@@ -554,8 +582,8 @@ function Tag({ text, fg, bd, dot }: { text: string; fg: string; bd: string; dot?
         border: `1px solid ${bd}`,
         color: fg,
         fontFamily: FONT.mono,
-        fontSize: 9.5,
-        letterSpacing: '0.06em',
+        fontSize: 11,
+        letterSpacing: 0,
         whiteSpace: 'nowrap'
       }}
     >
@@ -570,8 +598,8 @@ function Label({ text }: { text: string }) {
     <div
       style={{
         fontFamily: FONT.mono,
-        fontSize: 9.5,
-        letterSpacing: '0.24em',
+        fontSize: 11,
+        letterSpacing: '0.13em',
         color: P.gold,
         marginBottom: 9
       }}

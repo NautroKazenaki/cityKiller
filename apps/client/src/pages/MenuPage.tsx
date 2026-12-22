@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   clearAuth,
   fetchMe,
@@ -13,9 +13,9 @@ import { Rules } from '@/components/Rules';
 import { Leaderboard } from '@/components/Leaderboard';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { PlayerRole } from '@citykiller/shared';
+import { MAX_USERNAME_LENGTH, type PlayerRole } from '@citykiller/shared';
 import { emitWithAck, SERVER_URL } from '@/lib/socket';
-import { saveSession } from '@/lib/session';
+import { loadGuestName, saveGuestName, saveSession, unfinishedSessions } from '@/lib/session';
 import { FONT, ICON, P } from '@/design/tokens';
 import { Icon } from '@/components/game/sheet/Icon';
 import { TEX, deskBackground, leatherBackground } from '@/design/textures';
@@ -76,9 +76,32 @@ const ROLES = [
   }
 ];
 
+/** Дате в меню хватает «сегодня 14:20» или «21 дек.» */
+function whenPlayed(ms: number): string {
+  const d = new Date(ms);
+  const today = d.toDateString() === new Date().toDateString();
+  return today
+    ? `сегодня ${d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}`
+    : d.toLocaleDateString('ru', { day: 'numeric', month: 'short' });
+}
+
+function onResize(notify: () => void) {
+  window.addEventListener('resize', notify);
+  return () => window.removeEventListener('resize', notify);
+}
+
 export function MenuPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
+  // телефон — одна колонка; низкое окно (ноутбук 1366×768) — папка плотнее, чтобы
+  // кнопка «Играть» была видна без прокрутки
+  const vw = useSyncExternalStore(onResize, () => window.innerWidth);
+  const vh = useSyncExternalStore(onResize, () => window.innerHeight);
+  const phone = vw < 1060;
+  const narrow = vw < 560;
+  const [unfinished] = useState(() => unfinishedSessions());
+  // строки «Продолжить дело» занимают место — с ними плотная вёрстка нужна раньше
+  const low = phone || vh < 860 + unfinished.length * 60;
+  const [username, setUsername] = useState(loadGuestName);
   const [role, setRole] = useState<PlayerRole>('detective');
   const [mode, setMode] = useState<Mode>('bot');
   const [joinCode, setJoinCode] = useState('');
@@ -150,6 +173,7 @@ export function MenuPage() {
   });
 
   const go = (ack: RoomAck, fallbackRole: PlayerRole) => {
+    if (!auth) saveGuestName(playerName);
     saveSession({
       roomCode: ack.roomCode!,
       playerToken: ack.playerToken!,
@@ -211,8 +235,8 @@ export function MenuPage() {
     background: on ? 'oklch(0.3 0.05 78)' : 'transparent',
     color: on ? 'oklch(0.92 0.05 82)' : 'oklch(0.72 0.014 80)',
     fontFamily: FONT.mono,
-    fontSize: 10,
-    letterSpacing: '0.14em',
+    fontSize: 11,
+    letterSpacing: '0.07em',
     cursor: 'pointer'
   });
 
@@ -226,8 +250,12 @@ export function MenuPage() {
     padding: '0 14px',
     fontSize: 14.5,
     color: 'oklch(0.9 0.012 80)',
-    fontFamily: FONT.sans,
-    outline: 'none'
+    fontFamily: FONT.sans
+  };
+
+  /** Enter в поле — то же, что кнопка «Играть» */
+  const submitOnEnter = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') void openCase();
   };
 
   return (
@@ -235,6 +263,7 @@ export function MenuPage() {
       style={{
         width: '100vw',
         height: '100vh',
+        overflowX: 'hidden',
         overflowY: 'auto',
         // ключевой арт: детектив под фонарём справа, левая тёмная треть — под папку дела
         background: MENU_ART.hero
@@ -245,21 +274,34 @@ export function MenuPage() {
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: MENU_ART.hero ? 'flex-start' : 'center',
-        padding: 28,
-        paddingLeft: MENU_ART.hero ? 'max(28px, 4.5vw)' : 28,
+        paddingTop: narrow ? 26 : phone ? 40 : low ? 20 : 28,
+        paddingRight: narrow ? 12 : 28,
+        paddingBottom: 24,
+        paddingLeft: narrow ? 12 : MENU_ART.hero && !phone ? 'max(28px, 4.5vw)' : 28,
         boxSizing: 'border-box'
       }}
     >
-      <div style={{ display: 'flex', gap: 46, alignItems: 'flex-start', marginTop: 34 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: phone ? 'column' : 'row',
+          gap: phone ? 34 : 46,
+          alignItems: 'flex-start',
+          width: phone ? '100%' : undefined,
+          maxWidth: phone ? 512 : undefined,
+          margin: phone ? '0 auto' : undefined,
+          marginTop: phone ? undefined : low ? 22 : 34
+        }}
+      >
         {/* ===== ОБЛОЖКА ДЕЛА ===== */}
         {/* под тёмным листом — раскрытая картонная папка: язычок сверху, края и скрепка по бокам */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
+        <div style={{ position: 'relative', flexShrink: 0, width: phone ? '100%' : undefined }}>
         {TEX.folder && (
           <div
             aria-hidden
             style={{
               position: 'absolute',
-              inset: '-52px -26px -30px -30px',
+              inset: narrow ? '-24px -8px -14px -8px' : low ? '-38px -26px -18px -30px' : '-52px -26px -30px -30px',
               background: `url(${TEX.folder}) center / 100% 100% no-repeat`,
               transform: 'rotate(1.4deg)',
               filter: 'brightness(.8) saturate(.9) drop-shadow(0 28px 36px rgba(0,0,0,.65))',
@@ -269,8 +311,8 @@ export function MenuPage() {
         )}
         <div
           style={{
-            width: 512,
-            minHeight: 660,
+            width: phone ? '100%' : 512,
+            minHeight: low ? undefined : 660,
             flexShrink: 0,
             position: 'relative',
             overflow: 'hidden',
@@ -279,7 +321,7 @@ export function MenuPage() {
             boxShadow: '0 30px 70px -20px rgba(0,0,0,.8), 0 0 0 1px oklch(0.3 0.015 55)',
             display: 'flex',
             flexDirection: 'column',
-            padding: 36,
+            padding: narrow ? '18px 16px' : low ? '20px 32px 16px' : 36,
             boxSizing: 'border-box'
           }}
         >
@@ -302,8 +344,8 @@ export function MenuPage() {
             <div
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 10,
-                letterSpacing: '0.38em',
+                fontSize: 11,
+                letterSpacing: '0.29em',
                 color: 'oklch(0.58 0.014 80)'
               }}
             >
@@ -311,9 +353,9 @@ export function MenuPage() {
             </div>
             <h1
               style={{
-                margin: '14px 0 0',
+                margin: low ? '6px 0 0' : '14px 0 0',
                 fontFamily: FONT.display,
-                fontSize: 80,
+                fontSize: low ? 50 : 80,
                 fontWeight: 800,
                 lineHeight: 0.85,
                 textTransform: 'uppercase',
@@ -321,16 +363,16 @@ export function MenuPage() {
               }}
             >
               City
-              <br />
+              {low ? ' ' : <br />}
               Killer
             </h1>
-            <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ marginTop: 14, display: low ? 'none' : 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ height: 1, width: 44, background: 'oklch(0.34 0.016 55)' }} />
               <span
                 style={{
                   fontFamily: FONT.mono,
-                  fontSize: 10,
-                  letterSpacing: '0.22em',
+                  fontSize: 11,
+                  letterSpacing: '0.15em',
                   color: 'oklch(0.62 0.014 80)'
                 }}
               >
@@ -339,14 +381,46 @@ export function MenuPage() {
             </div>
           </div>
 
+          {/* недоигранные партии: вкладку закрыли, но дело ещё открыто */}
+          {unfinished.length > 0 && (
+            <div style={{ position: 'relative', marginTop: low ? 14 : 24, display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {unfinished.map(s => (
+                <button
+                  key={s.roomCode}
+                  onClick={() => void navigate({ to: '/game/$roomCode', params: { roomCode: s.roomCode } })}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    minHeight: 42,
+                    padding: '6px 14px',
+                    borderRadius: 4,
+                    border: '1px solid oklch(0.48 0.1 76)',
+                    background: 'oklch(0.26 0.04 78 / .7)',
+                    color: 'oklch(0.94 0.04 82)',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    textAlign: 'left',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <span style={{ flex: 1, minWidth: 0 }}>Продолжить дело {s.roomCode}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 400, color: 'oklch(0.78 0.03 80)', whiteSpace: 'nowrap' }}>
+                    {s.role === 'detective' ? 'детектив' : 'убийца'} · {whenPlayed(s.savedAt!)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* выбор роли */}
           <div
             style={{
               position: 'relative',
-              marginTop: 34,
+              marginTop: low ? 14 : 34,
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: low ? 8 : 10,
               opacity: mode === 'join' ? 0.45 : 1,
               transition: 'opacity .18s ease'
             }}
@@ -356,6 +430,7 @@ export function MenuPage() {
               return (
                 <button
                   key={r.role}
+                  aria-pressed={on}
                   onClick={() => {
                     setRole(r.role);
                     if (mode === 'join') setMode('create');
@@ -364,7 +439,7 @@ export function MenuPage() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 16,
-                    padding: '16px 18px',
+                    padding: narrow ? '10px 12px' : low ? '10px 16px' : '16px 18px',
                     borderRadius: 5,
                     border: `1px solid ${on ? r.onBd : 'oklch(0.3 0.015 55)'}`,
                     background: on ? r.onBg : 'transparent',
@@ -428,7 +503,7 @@ export function MenuPage() {
                         fontSize: 12.5,
                         lineHeight: 1.45,
                         color: on ? r.onDesc : 'oklch(0.62 0.014 80)',
-                        marginTop: 5
+                        marginTop: low ? 3 : 5
                       }}
                     >
                       {r.desc}
@@ -443,13 +518,13 @@ export function MenuPage() {
           <div
             style={{
               position: 'relative',
-              marginTop: 18,
+              marginTop: low ? 10 : 18,
               display: 'flex',
               flexDirection: 'column',
-              gap: 10
+              gap: low ? 8 : 10
             }}
           >
-            <div style={{ display: 'flex', gap: 9 }}>
+            <div style={{ display: 'flex', gap: narrow ? 6 : 9 }}>
               {(
                 [
                   { key: 'bot' as const, label: 'ПРОТИВ БОТА' },
@@ -461,6 +536,7 @@ export function MenuPage() {
                 return (
                   <button
                     key={m.key}
+                    aria-pressed={on}
                     onClick={() => setMode(m.key)}
                     style={{
                       flex: 1,
@@ -470,8 +546,8 @@ export function MenuPage() {
                       background: on ? 'oklch(0.3 0.05 78)' : 'transparent',
                       color: on ? 'oklch(0.92 0.05 82)' : 'oklch(0.66 0.014 80)',
                       fontFamily: FONT.mono,
-                      fontSize: 10.5,
-                      letterSpacing: '0.14em',
+                      fontSize: 11,
+                      letterSpacing: '0.11em',
                       cursor: 'pointer'
                     }}
                   >
@@ -495,7 +571,7 @@ export function MenuPage() {
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: FONT.mono, fontSize: 9, letterSpacing: '0.2em', color: 'oklch(0.62 0.014 80)' }}>
+                  <div style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.05em', color: 'oklch(0.62 0.014 80)' }}>
                     ВЫ ВОШЛИ КАК
                   </div>
                   <div
@@ -522,6 +598,10 @@ export function MenuPage() {
               <>
                 <input
                   placeholder="Ваше имя"
+                  aria-label="Ваше имя"
+                  autoComplete="nickname"
+                  onKeyDown={submitOnEnter}
+                  maxLength={MAX_USERNAME_LENGTH}
                   value={username}
                   onChange={e => {
                     setUsername(e.target.value);
@@ -571,6 +651,7 @@ export function MenuPage() {
                     </div>
                     <input
                       placeholder="Логин"
+                      aria-label="Логин"
                       autoComplete="username"
                       value={authLogin}
                       onChange={e => {
@@ -581,6 +662,7 @@ export function MenuPage() {
                     />
                     <input
                       placeholder={authMode === 'register' ? 'Пароль · от 6 символов' : 'Пароль'}
+                      aria-label="Пароль"
                       type="password"
                       autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                       value={authPassword}
@@ -621,6 +703,8 @@ export function MenuPage() {
             {mode === 'join' && (
               <input
                 placeholder="КОД ДЕЛА"
+                aria-label="Код дела"
+                onKeyDown={submitOnEnter}
                 value={joinCode}
                 maxLength={5}
                 onChange={e => {
@@ -638,8 +722,7 @@ export function MenuPage() {
                   fontFamily: FONT.mono,
                   fontSize: 18,
                   letterSpacing: '0.3em',
-                  color: P.gold,
-                  outline: 'none'
+                  color: P.gold
                 }}
               />
             )}
@@ -663,7 +746,8 @@ export function MenuPage() {
               onClick={openCase}
               style={{
                 width: '100%',
-                height: 54,
+                height: low ? 48 : 54,
+                flexShrink: 0,
                 borderRadius: 4,
                 border: 'none',
                 background: 'linear-gradient(180deg, oklch(0.76 0.12 78), oklch(0.66 0.12 76))',
@@ -681,20 +765,20 @@ export function MenuPage() {
             </button>
 
             {error && (
-              <p style={{ margin: 0, fontSize: 12.5, color: 'oklch(0.85 0.1 30)' }}>{error}</p>
+              <p role="alert" style={{ margin: 0, fontSize: 12.5, color: 'oklch(0.85 0.1 30)' }}>{error}</p>
             )}
           </div>
 
-          <div style={{ flex: 1, minHeight: 18 }} />
+          <div style={{ flex: 1, minHeight: low ? 10 : 18 }} />
 
           <div
             style={{
               position: 'relative',
               fontFamily: FONT.mono,
-              fontSize: 9.5,
-              letterSpacing: '0.16em',
+              fontSize: 11,
+              letterSpacing: '0.06em',
               color: 'oklch(0.48 0.014 80)',
-              display: 'flex',
+              display: low ? 'none' : 'flex',
               justifyContent: 'space-between'
             }}
           >
@@ -707,10 +791,10 @@ export function MenuPage() {
         {/* ===== ПРАВИЛА / АРХИВ ДЕЛ ===== */}
         <div
           style={{
-            width: 420,
+            width: phone ? '100%' : 420,
             // фиксируем, а не minHeight: иначе длинный текст правил распирает
             // панель и правый столбец уезжает ниже левого
-            height: 660,
+            height: phone ? 520 : low ? Math.max(520, vh - 84) : 660,
             flexShrink: 0,
             borderRadius: 6,
             background: leatherBackground(),
@@ -739,6 +823,7 @@ export function MenuPage() {
               return (
                 <button
                   key={t.id}
+                  aria-pressed={on}
                   onClick={() => setPanel(t.id)}
                   style={{
                     flex: 1,
@@ -748,8 +833,8 @@ export function MenuPage() {
                     background: on ? 'oklch(0.245 0.015 60)' : 'transparent',
                     color: on ? P.gold : 'oklch(0.56 0.014 80)',
                     fontFamily: FONT.mono,
-                    fontSize: 10,
-                    letterSpacing: '0.22em',
+                    fontSize: 11,
+                    letterSpacing: '0.15em',
                     cursor: 'pointer'
                   }}
                 >
@@ -820,8 +905,8 @@ export function MenuPage() {
                   <span
                     style={{
                       fontFamily: FONT.mono,
-                      fontSize: 9.5,
-                      letterSpacing: '0.12em',
+                      fontSize: 11,
+                      letterSpacing: '0.02em',
                       color: look.fg,
                       flexShrink: 0
                     }}
@@ -832,7 +917,7 @@ export function MenuPage() {
                     style={{
                       marginLeft: 'auto',
                       fontFamily: FONT.mono,
-                      fontSize: 10,
+                      fontSize: 11,
                       color: 'oklch(0.55 0.014 80)',
                       whiteSpace: 'nowrap'
                     }}

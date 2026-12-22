@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CitizenGroup, GameCommand, KillerView } from '@citykiller/shared';
 import { MOTIVE_DESCRIPTORS, SCARES_PER_NIGHT } from '@citykiller/shared';
-import { FONT, LAYOUT, P } from '@/design/tokens';
+import { FONT } from '@/design/tokens';
 import { GROUP_LABELS, questionText } from '@/lib/labels';
+import { phaseLabel } from '@/lib/phases';
 import { groupArt } from '@/design/groupArt';
 import { GroupPin } from './GroupPin';
 import { moveTargets } from '@/lib/moves';
+import { conflictingAnswerIds } from '@/lib/deduction';
+import { isDialogOpen } from '@/hooks/useDialog';
 import { useRevealTraits } from '@/hooks/useRevealTraits';
+import { useStage } from '@/hooks/useStage';
 import { GameSheet } from './sheet/GameSheet';
 import type { ChitMarker } from './sheet/Chit';
-import { TopBar } from './shell/TopBar';
-import { RulesSheet } from '@/components/RulesSheet';
-import { LeftColumn } from './shell/LeftColumn';
+import { FEED_TAB, GameLayout } from './shell/GameLayout';
+import { Journal } from './shell/Journal';
+import { Dossier } from './shell/Dossier';
 import { KillerFolder, KillerButton, type NightStep } from './shell/KillerFolder';
 import { HintBox } from './shell/ActionRow';
 import { AnswerDialog } from './AnswerDialog';
 import { CitizenIntelProvider } from './CitizenIntel';
 import { killerIntel } from '@/lib/intel';
-import { deskBackground } from '@/design/textures';
-import { NightBlinds } from './shell/NightBlinds';
+import { leatherBackground } from '@/design/textures';
 
 type NightMode = 'kill' | 'scare';
 
@@ -43,22 +46,19 @@ export function KillerScreen({
   opponentConnected,
   onMenu
 }: KillerScreenProps) {
-  const [rulesOpen, setRulesOpen] = useState(false);
   const traits = useRevealTraits();
+  const { compact, portrait } = useStage();
+  // на лежащем телефоне высоты мало — ночные кнопки в одну строку
+  const oneRow = compact && !portrait;
+  const [chosenTab, setTab] = useState('case');
+  // окно растянули, пока была открыта телефонная «Сводка»: на столе такой вкладки нет
+  const tab = chosenTab === FEED_TAB && !compact ? 'case' : chosenTab;
+  /** Житель, открытый в досье: на телефоне карточки по наведению нет */
+  const [pinned, setPinned] = useState<number | null>(null);
   // Ночь начинается с испуга: так же пронумерованы шаги в панели, и так честнее —
   // пугать, зная будущую жертву, проще, чем выбирать жертву вслепую
   const [nightMode, setNightMode] = useState<NightMode>('scare');
 
-  // F1 — справка, как и у детектива
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F1') return;
-      e.preventDefault();
-      setRulesOpen(v => !v);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   const [killTarget, setKillTarget] = useState<number | null>(null);
   const [scareTargets, setScareTargets] = useState<number[]>([]);
   const [declineChosen, setDeclineChosen] = useState(false);
@@ -105,6 +105,8 @@ export function KillerScreen({
     setNightMode('scare');
     setCityMoves({});
     setCitySelected(null);
+    // ночью и в свой ход Города нужна папка с делами, а не журнал
+    if (view.phase === 'night' || view.phase === 'city') setTab('case');
   }, [view.phase, view.turnNumber]);
 
   const scareCandidates = useMemo(
@@ -191,6 +193,18 @@ export function KillerScreen({
     setCityMoves(prev => ({ ...prev, [citySelected]: { x, y } }));
     setCitySelected(null);
   };
+
+  // 1 и 2 — шаги ночи, Esc — отпустить выбранного жителя
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') setCitySelected(null);
+      else if (isNight && !needAlly && e.key === '1') setNightMode('scare');
+      else if (isNight && !needAlly && e.key === '2') setNightMode('kill');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isNight, needAlly]);
 
   const canSubmitNight =
     !needAlly &&
@@ -324,19 +338,6 @@ export function KillerScreen({
     cityMoves
   ]);
 
-  const phaseBadge =
-    view.phase === 'night'
-      ? `НОЧЬ ${view.turnNumber}`
-      : view.phase === 'day'
-        ? `ДЕНЬ ${view.turnNumber}`
-        : view.phase === 'city'
-          ? 'ГОРОД'
-          : view.phase === 'relocation'
-            ? 'МЕСТО ПРЕСТ.'
-            : view.phase === 'accusation'
-              ? 'ОБВИНЕНИЕ'
-              : 'РАССТАНОВКА';
-
   const stepsTitle = needAlly
     ? 'ПОДГОТОВКА К ПЕРВОЙ НОЧИ'
     : isNight
@@ -347,79 +348,220 @@ export function KillerScreen({
 
   const intelFn = killerIntel(view);
 
+  const footer = (
+    <>
+      {/* ночь: шаги и отказ от убийства — всегда над главной кнопкой */}
+      {isNight && !needAlly && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: oneRow ? 'row' : 'column',
+            alignItems: oneRow ? 'center' : undefined,
+            gap: 7,
+            marginBottom: 9
+          }}
+        >
+          <div style={{ display: 'flex', gap: 7, flex: oneRow ? 5 : undefined }}>
+            {(
+              [
+                {
+                  key: 'scare' as const,
+                  label: `1 · ИСПУГ ${scareTargets.length}/${requiredScares}`
+                },
+                {
+                  key: 'kill' as const,
+                  label:
+                    killTarget !== null
+                      ? `2 · ${citizenById(killTarget).job.toUpperCase()}`
+                      : `2 · ЖЕРТВА${declineChosen ? ': НЕТ' : ''}`
+                }
+              ]
+            ).map(t => {
+              const on = nightMode === t.key;
+              const blood = t.key === 'kill';
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => setNightMode(t.key)}
+                  aria-pressed={on}
+                  style={{
+                    flex: 1,
+                    height: 40,
+                    borderRadius: 4,
+                    border: `1px solid ${
+                      on
+                        ? blood
+                          ? 'oklch(0.5 0.14 27)'
+                          : 'oklch(0.5 0.12 300)'
+                        : 'oklch(0.33 0.015 55)'
+                    }`,
+                    background: on
+                      ? blood
+                        ? 'oklch(0.32 0.08 27)'
+                        : 'oklch(0.3 0.07 300)'
+                      : 'oklch(0.26 0.014 55)',
+                    color: on
+                      ? blood
+                        ? 'oklch(0.9 0.1 30)'
+                        : 'oklch(0.9 0.08 300)'
+                      : 'oklch(0.72 0.014 80)',
+                    fontFamily: FONT.mono,
+                    fontSize: 13,
+                    fontWeight: on ? 600 : 400,
+                    letterSpacing: '0.04em',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {canDecline && (
+            <button
+              aria-pressed={declineChosen}
+              title="Ночь без убийства — один раз за игру"
+              onClick={() => {
+                setDeclineChosen(prev => !prev);
+                setKillTarget(null);
+              }}
+              style={{
+                flex: oneRow ? 2 : undefined,
+                height: oneRow ? 40 : 36,
+                borderRadius: 4,
+                border: `1px solid ${
+                  declineChosen ? 'oklch(0.5 0.12 78)' : 'oklch(0.33 0.015 55)'
+                }`,
+                background: declineChosen ? 'oklch(0.3 0.05 78)' : 'transparent',
+                color: declineChosen ? 'oklch(0.9 0.08 82)' : 'oklch(0.66 0.014 80)',
+                fontFamily: FONT.mono,
+                fontSize: 11.5,
+                letterSpacing: '0.02em',
+                cursor: 'pointer'
+              }}
+            >
+              {oneRow
+                ? 'ОТКАЗАТЬСЯ'
+                : declineChosen
+                  ? 'ЭТОЙ НОЧЬЮ БЕЗ УБИЙСТВА · ВЕРНУТЬ'
+                  : 'ОТКАЗАТЬСЯ ОТ УБИЙСТВА · ОДИН РАЗ ЗА ИГРУ'}
+            </button>
+          )}
+          {view.declinedKillUsed && (
+            <p
+              style={{
+                margin: 0,
+                flex: oneRow ? 3 : undefined,
+                fontFamily: FONT.mono,
+                fontSize: 11,
+                color: 'oklch(0.62 0.014 80)'
+              }}
+            >
+              Отказ уже использован — второй означает поражение.
+            </p>
+          )}
+        </div>
+      )}
+      {isNight ? (
+        <KillerButton
+          label={needAlly ? 'Сначала выберите помощников' : 'Совершить ночные дела'}
+          onClick={submitNight}
+          disabled={!canSubmitNight}
+        />
+      ) : view.phase === 'city' ? (
+        <KillerButton
+          label="Готово"
+          onClick={submitCityMove}
+          disabled={!isCityMyTurn || !!view.city?.emptyGroupNotice}
+        />
+      ) : (
+        <KillerButton
+          label={needAlly ? 'Выберите помощников' : 'Ход детектива'}
+          onClick={() => {}}
+          disabled
+        />
+      )}
+    </>
+  );
+
+  // подсказка текущего шага: на телефоне она стоит над папкой, иначе её не видно без прокрутки
+  const hints = (
+    <>
+      {isNight && !needAlly && (
+        <HintBox>
+          {nightMode === 'kill'
+            ? view.validKillTargets.length > 0
+              ? 'Подсвечены жители, которых разрешают убить ваши правила и мотив. Расстояние до них не имеет значения.'
+              : 'Этой ночью убить некого — правила не позволяют. Выберите только испуг.'
+            : 'Запуганные жители не отвечают на вопросы детектива до конца следующего дня.'}
+        </HintBox>
+      )}
+
+      {view.phase === 'city' && isCityMyTurn && !view.city?.emptyGroupNotice && (
+        <HintBox>
+          Выберите жителя своей группы, затем подсвеченный район. Повторное нажатие на жителя
+          отменяет его переезд. Можно не двигать никого — жетон всё равно
+          вернётся в стопку.
+        </HintBox>
+      )}
+
+      {view.phase === 'city' && isCityMyTurn && Object.keys(cityMoves).length > 0 && (
+        <button
+          onClick={() => {
+            setCityMoves({});
+            setCitySelected(null);
+          }}
+          style={{
+            flexShrink: 0,
+            height: 34,
+            borderRadius: 4,
+            border: '1px solid oklch(0.36 0.015 55)',
+            background: 'transparent',
+            color: 'oklch(0.72 0.014 80)',
+            fontFamily: FONT.mono,
+            fontSize: 11,
+            letterSpacing: '0.07em',
+            cursor: 'pointer'
+          }}
+        >
+          СБРОСИТЬ ПЕРЕМЕЩЕНИЯ
+        </button>
+      )}
+    </>
+  );
+
+  const isSelf = (id: number) => id === view.killer.citizenId;
+  const pending = view.pendingQuestion;
+  const pinnedCitizen = pinned !== null ? citizenById(pinned) : null;
+
   return (
     <CitizenIntelProvider value={intelFn}>
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        background: deskBackground('oklch(0.2 0.012 55)', 'oklch(0.165 0.011 55)'),
-        color: P.ink,
-        fontFamily: FONT.sans,
-        overflow: 'hidden'
-      }}
-    >
-      {/* ночью лампа над картой гаснет — вместе со слоем ночи это и есть смена фазы */}
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: -160,
-          width: 1100,
-          height: 620,
-          transform: 'translateX(-50%)',
-          background:
-            'radial-gradient(ellipse 50% 50% at 50% 50%, oklch(0.78 0.07 78 / .17), transparent 70%)',
-          pointerEvents: 'none',
-          opacity: isNight ? 0 : 1,
-          transition: 'opacity .9s ease-in-out',
-          animation: 'ck-lamp 6s ease-in-out infinite'
+      <GameLayout
+        bar={{
+          roomCode,
+          phase: view.phase,
+          turnNumber: view.turnNumber,
+          killsCount: view.killsCount,
+          onMenu,
+          traitsOn: traits.reveal,
+          onToggleTraits: traits.toggle
         }}
-      />
-
-      {/* ночью на стол ложится тень жалюзи */}
-      <NightBlinds on={view.phase === 'night'} />
-
-      <TopBar
-        roomCode={roomCode}
-        phase={view.phase}
-        turnNumber={view.turnNumber}
-        killsCount={view.killsCount}
-        onMenu={onMenu}
-        onRules={() => setRulesOpen(true)}
-        traitsOn={traits.reveal}
-        onToggleTraits={traits.toggle}
-      />
-
-      <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} />
-
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          gap: LAYOUT.gap,
-          padding: LAYOUT.pad,
-          position: 'relative',
-          zIndex: 10
+        left={{
+          role: 'killer',
+          phase: view.phase,
+          turnNumber: view.turnNumber,
+          myName,
+          opponentName,
+          opponentConnected,
+          movesLeft: null,
+          abilitiesLeft: null,
+          log: view.log
         }}
-      >
-        <LeftColumn
-          role="killer"
-          phase={view.phase}
-          turnNumber={view.turnNumber}
-          myName={myName}
-          opponentName={opponentName}
-          opponentConnected={opponentConnected}
-          movesLeft={null}
-          abilitiesLeft={null}
-          log={view.log}
-        />
-
-        <div style={{ flexShrink: 0, display: 'flex', alignItems: 'flex-start' }}>
+        citizens={view.citizens}
+        victims={view.victims}
+        dimLamp
+        map={
           <GameSheet
             gameId={view.id}
             citizens={view.citizens}
@@ -430,28 +572,79 @@ export function KillerScreen({
             victims={view.victims}
             availableDistricts={availableDistricts}
             onDistrictClick={handleDistrictClick}
+            browseDistricts={false}
             selectableCitizenIds={selectableCitizenIds}
-            pendingCitizenIds={Object.keys(cityMoves).map(Number)}
+            pendingCitizenIds={[
+              ...Object.keys(cityMoves).map(Number),
+              ...(citySelected !== null ? [citySelected] : [])
+            ]}
             markers={markers}
             night={isNight}
             revealTraits={traits.reveal}
             onCitizenClick={handleCitizenClick}
+            onCitizenInspect={id => {
+              setPinned(id);
+              setTab('case');
+            }}
           />
-        </div>
-
-        <div
-          style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}
-        >
+        }
+        tabs={[
+          { id: 'case', label: 'ДЕЛО' },
+          { id: 'journal', label: `ЖУРНАЛ · ${view.answers.length + view.policeAnswers.length}` }
+        ]}
+        tab={tab}
+        onTab={setTab}
+        scrollKey={`${view.phase}-${view.turnNumber}-${pinned}`}
+        footer={footer}
+        overlays={
+          <AnswerDialog
+            question={pending}
+            citizen={pending ? citizenById(pending.citizenId) : null}
+            isSelf={!!pending && isSelf(pending.citizenId)}
+            text={pending ? questionText(pending.attribute, pending.value) : ''}
+            view={view}
+            onAnswer={answer => {
+              if (!pending) return;
+              void sendCommand({ type: 'killer:answer', questionId: pending.id, answer });
+            }}
+          />
+        }
+      >
+        {tab === 'journal' ? (
           <div
             style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12
+              flexShrink: 0,
+              background: leatherBackground(),
+              border: '1px solid oklch(0.3 0.015 55)',
+              borderRadius: '0 0 5px 5px',
+              padding: '14px 15px',
+              boxShadow: '0 1px 0 oklch(0.4 0.02 55 / .22) inset, 0 10px 24px -12px rgba(0,0,0,.7)'
             }}
           >
+            <p style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.5, color: 'oklch(0.72 0.014 80)' }}>
+              Всё, что слышал детектив. Сверяйтесь, прежде чем лгать: ответы, которые не могут быть
+              правдой одновременно, выдают ложь.
+            </p>
+            <Journal
+              citizens={view.citizens}
+              positions={view.positions}
+              answers={view.answers}
+              policeAnswers={view.policeAnswers}
+              conflictIds={conflictingAnswerIds(view.answers)}
+            />
+          </div>
+        ) : (
+          <>
+            {compact && hints}
+            {pinnedCitizen && (
+              <Dossier
+                pinned={pinnedCitizen}
+                pinnedPosition={posOf(pinnedCitizen.id)}
+                onClose={() => setPinned(null)}
+                citizens={view.citizens}
+                victims={view.victims}
+              />
+            )}
             <KillerFolder
               killerCitizen={killerCitizen}
               scared={!!killerPosition?.isScared}
@@ -461,103 +654,10 @@ export function KillerScreen({
               motiveCandidates={motiveCandidates}
               allyGroup={view.killer.allyGroup}
               allyChoice={allyChoice}
-              phaseBadge={phaseBadge}
+              phaseBadge={phaseLabel(view.phase, view.turnNumber)}
               stepsTitle={stepsTitle}
               steps={steps}
             >
-              {/* ночь: переключатель цели/испуга и отказ от убийства */}
-              {isNight && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ display: 'flex', gap: 7 }}>
-                    {(
-                      [
-                        {
-                          key: 'scare' as const,
-                          label: `1 · ИСПУГ ${scareTargets.length}/${requiredScares}`
-                        },
-                        {
-                          key: 'kill' as const,
-                          label: `2 · ЖЕРТВА${killTarget !== null ? ' ✓' : ''}`
-                        }
-                      ]
-                    ).map(t => {
-                      const on = nightMode === t.key;
-                      const blood = t.key === 'kill';
-                      return (
-                        <button
-                          key={t.key}
-                          onClick={() => setNightMode(t.key)}
-                          style={{
-                            flex: 1,
-                            height: 36,
-                            borderRadius: 4,
-                            border: `1px solid ${
-                              on
-                                ? blood
-                                  ? 'oklch(0.5 0.14 27)'
-                                  : 'oklch(0.5 0.12 300)'
-                                : 'oklch(0.33 0.015 55)'
-                            }`,
-                            background: on
-                              ? blood
-                                ? 'oklch(0.32 0.08 27)'
-                                : 'oklch(0.3 0.07 300)'
-                              : 'oklch(0.26 0.014 55)',
-                            color: on
-                              ? blood
-                                ? 'oklch(0.9 0.1 30)'
-                                : 'oklch(0.9 0.08 300)'
-                              : 'oklch(0.72 0.014 80)',
-                            fontFamily: FONT.mono,
-                            fontSize: 10,
-                            letterSpacing: '0.14em',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {canDecline && (
-                    <button
-                      onClick={() => {
-                        setDeclineChosen(prev => !prev);
-                        setKillTarget(null);
-                      }}
-                      style={{
-                        height: 34,
-                        borderRadius: 4,
-                        border: `1px solid ${
-                          declineChosen ? 'oklch(0.5 0.12 78)' : 'oklch(0.33 0.015 55)'
-                        }`,
-                        background: declineChosen ? 'oklch(0.3 0.05 78)' : 'transparent',
-                        color: declineChosen ? 'oklch(0.9 0.08 82)' : 'oklch(0.66 0.014 80)',
-                        fontFamily: FONT.mono,
-                        fontSize: 10,
-                        letterSpacing: '0.12em',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {declineChosen ? '✓ ' : ''}ОТКАЗАТЬСЯ ОТ УБИЙСТВА · ОДИН РАЗ ЗА ИГРУ
-                    </button>
-                  )}
-                  {view.declinedKillUsed && (
-                    <p
-                      style={{
-                        margin: 0,
-                        fontFamily: FONT.mono,
-                        fontSize: 10,
-                        color: 'oklch(0.62 0.014 80)'
-                      }}
-                    >
-                      Отказ уже использован — второй означает поражение.
-                    </p>
-                  )}
-                </div>
-              )}
-
               {/* фаза Города: замена пустой группы */}
               {isCityMyTurn && view.city?.emptyGroupNotice && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -579,8 +679,8 @@ export function KillerScreen({
                           background: 'oklch(0.26 0.014 55)',
                           color: 'oklch(0.9 0.012 80)',
                           fontFamily: FONT.mono,
-                          fontSize: 10,
-                          letterSpacing: '0.1em',
+                          fontSize: 11,
+                          letterSpacing: '0.04em',
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -595,46 +695,7 @@ export function KillerScreen({
               )}
             </KillerFolder>
 
-            {isNight && (
-              <HintBox>
-                {nightMode === 'kill'
-                  ? view.validKillTargets.length > 0
-                    ? 'Подсвечены жители, которых разрешают убить ваши правила и мотив. Расстояние до них не имеет значения.'
-                    : 'Этой ночью убить некого — правила не позволяют. Выберите только испуг.'
-                  : 'Запуганные жители не отвечают на вопросы детектива до конца следующего дня.'}
-              </HintBox>
-            )}
-
-            {view.phase === 'city' && isCityMyTurn && !view.city?.emptyGroupNotice && (
-              <HintBox>
-                Кликните жителя своей группы, затем подсвеченный район — туда движок пустит. Повторный
-                клик по жителю отменяет его переезд. Можно не двигать никого — жетон всё равно
-                вернётся в стопку.
-              </HintBox>
-            )}
-
-            {view.phase === 'city' && isCityMyTurn && Object.keys(cityMoves).length > 0 && (
-              <button
-                onClick={() => {
-                  setCityMoves({});
-                  setCitySelected(null);
-                }}
-                style={{
-                  flexShrink: 0,
-                  height: 34,
-                  borderRadius: 4,
-                  border: '1px solid oklch(0.36 0.015 55)',
-                  background: 'transparent',
-                  color: 'oklch(0.72 0.014 80)',
-                  fontFamily: FONT.mono,
-                  fontSize: 10,
-                  letterSpacing: '0.14em',
-                  cursor: 'pointer'
-                }}
-              >
-                СБРОСИТЬ ПЕРЕМЕЩЕНИЯ
-              </button>
-            )}
+            {!compact && hints}
 
             {actionError && (
               <div
@@ -651,47 +712,9 @@ export function KillerScreen({
                 {actionError}
               </div>
             )}
-          </div>
-
-          <div style={{ flexShrink: 0 }}>
-            {isNight ? (
-              <KillerButton
-                label={needAlly ? 'Сначала выберите помощников' : 'Совершить ночные дела'}
-                onClick={submitNight}
-                disabled={!canSubmitNight}
-              />
-            ) : view.phase === 'city' ? (
-              <KillerButton
-                label="Готово"
-                onClick={submitCityMove}
-                disabled={!isCityMyTurn || !!view.city?.emptyGroupNotice}
-              />
-            ) : (
-              <KillerButton
-                label={needAlly ? 'Выберите помощников' : 'Ход детектива'}
-                onClick={() => {}}
-                disabled
-              />
-            )}
-          </div>
-        </div>
-      </div>
-
-      <AnswerDialog
-        question={view.pendingQuestion}
-        citizen={view.pendingQuestion ? citizenById(view.pendingQuestion.citizenId) : null}
-        isSelf={view.pendingQuestion?.citizenId === view.killer.citizenId}
-        text={view.pendingQuestion ? questionText(view.pendingQuestion.attribute, view.pendingQuestion.value) : ''}
-        onAnswer={answer => {
-          if (!view.pendingQuestion) return;
-          void sendCommand({
-            type: 'killer:answer',
-            questionId: view.pendingQuestion.id,
-            answer
-          });
-        }}
-      />
-    </div>
+          </>
+        )}
+      </GameLayout>
     </CitizenIntelProvider>
   );
 }

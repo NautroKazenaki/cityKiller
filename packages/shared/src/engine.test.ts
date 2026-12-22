@@ -1200,3 +1200,101 @@ describe('виды состояния', () => {
     expect(view.validKillTargets).toEqual(getValidKillTargets(state));
   });
 });
+
+describe('команды от изменённого клиента', () => {
+  /** Житель в (1,1), район (0,1) пуст, в (2,1) уже трое, остальные расставлены по прочим районам */
+  function crowdedState(): { state: GameState; id: number } {
+    const state = newGameInDay();
+    state.victims = [];
+    const [mover, ...others] = state.positions.filter(p => !p.isDead);
+    mover.districtX = 1;
+    mover.districtY = 1;
+    const free: Array<{ x: number; y: number }> = [];
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        if (!(y === 1 && x <= 2)) free.push({ x, y });
+      }
+    }
+    others.forEach((p, i) => {
+      const to = i < 3 ? { x: 2, y: 1 } : free[i % free.length];
+      p.districtX = to.x;
+      p.districtY = to.y;
+    });
+    return { state, id: mover.citizenId };
+  }
+
+  it('пожарные не двигают одного жителя дважды — так обходился лимит района', () => {
+    const { state, id } = crowdedState();
+    const fire = state.buildings.find(b => b.type === 'fire')!;
+    state.detective = { x: fire.districtX, y: fire.districtY };
+    const group = state.citizens.find(c => c.id === id)!.group;
+    const result = applyCommand(state, 'detective', {
+      type: 'detective:useBuilding',
+      buildingId: fire.id,
+      payload: {
+        kind: 'fire',
+        group,
+        moves: [
+          { citizenId: id, toX: 0, toY: 1 },
+          { citizenId: id, toX: 2, toY: 1 }
+        ]
+      }
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it('дробные координаты не считаются районом', () => {
+    const setup = applyCommand(newGame('frac'), 'detective', { type: 'detective:placeCar', x: 0.5, y: 2 });
+    expect(setup.ok).toBe(false);
+
+    const { state, id } = crowdedState();
+    state.detective = { x: 1, y: 1 };
+    // |0.5| + |0.5| = 1, поэтому проверка соседства такой переезд пропускала
+    expect(applyCommand(state, 'detective', { type: 'detective:move', x: 1.5, y: 1.5 }).ok).toBe(false);
+
+    const group = state.citizens.find(c => c.id === id)!.group;
+    state.phase = 'city';
+    state.city = { stage: 'killer', group, emptyGroupNotice: null };
+    const hide = applyCommand(state, 'killer', {
+      type: 'city:moveGroup',
+      moves: [{ citizenId: id, toX: 1.5, toY: 1.5 }]
+    });
+    expect(hide.ok).toBe(false);
+  });
+
+  it('неизвестная команда получает отказ, а не undefined', () => {
+    const result = applyCommand(newGameInDay(), 'detective', { type: 'nope' } as never);
+    expect(result).toEqual({ ok: false, error: 'Неизвестная команда' });
+  });
+});
+
+describe('сводка событий', () => {
+  it('называет район и вопрос словами, как на карте, а не координатами', () => {
+    const game = createGame('log-words');
+    const placed = applyCommand(game, 'detective', { type: 'detective:placeCar', x: 0, y: 1 });
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    expect(placed.state.log.at(-1)!.message).toContain('Западный ряд · A2');
+
+    const day = { ...placed.state, phase: 'day' as const };
+    const moved = applyCommand(day, 'detective', { type: 'detective:move', x: 1, y: 1 });
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.state.log.at(-1)!.message).toContain('Биржа · B2');
+
+    const someone = moved.state.positions[0];
+    someone.districtX = 1;
+    someone.districtY = 1;
+    someone.isScared = false;
+    const asked = applyCommand(moved.state, 'detective', {
+      type: 'detective:question',
+      citizenId: someone.citizenId,
+      attribute: 'age',
+      value: 40
+    });
+    expect(asked.ok).toBe(true);
+    if (!asked.ok) return;
+    expect(asked.state.log.at(-1)!.message).toContain('«Убийце 40 лет?»');
+    for (const entry of asked.state.log) expect(entry.message).not.toMatch(/\(\d,\d\)/);
+  });
+});

@@ -110,3 +110,45 @@ export function deduce(
   );
   return { activeAnswers, conflicts: conflictingAnswerIds(activeAnswers), suspectIds };
 }
+
+export interface AnswerPreview {
+  /** Подозреваемых сейчас */
+  now: number;
+  /** …и если поверить ответу «да» или «нет» */
+  yes: number;
+  no: number;
+  /** Такой ответ не может быть правдой вместе с прежними: кто-то лжёт */
+  yesConflicts: boolean;
+  noConflicts: boolean;
+}
+
+/** Сколько подозреваемых оставит каждый из ответов, если ему поверить */
+export function answerPreview(
+  known: { citizens: Citizen[]; positions: CitizenPosition[]; answers: AnsweredQuestion[] },
+  ignoredAnswerIds: string[],
+  filter: SuspectFilter,
+  attribute: QuestionAttribute,
+  value: QuestionValue
+): AnswerPreview {
+  const after = (answer: boolean) => {
+    const next: AnsweredQuestion = {
+      id: 'preview',
+      citizenId: -1,
+      attribute,
+      value,
+      answer,
+      viaDiner: false,
+      turnNumber: 0
+    };
+    return deduce(known.citizens, known.positions, [...known.answers, next], ignoredAnswerIds, filter);
+  };
+  const yes = after(true);
+  const no = after(false);
+  return {
+    now: deduce(known.citizens, known.positions, known.answers, ignoredAnswerIds, filter).suspectIds.size,
+    yes: yes.suspectIds.size,
+    no: no.suspectIds.size,
+    yesConflicts: yes.conflicts.has('preview'),
+    noConflicts: no.conflicts.has('preview')
+  };
+}

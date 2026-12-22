@@ -40,8 +40,8 @@ export function Panel({ title, aside, children, style, bodyStyle }: PanelProps) 
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 10,
-              letterSpacing: '0.26em',
+              fontSize: 11,
+              letterSpacing: '0.18em',
               color: 'oklch(0.6 0.014 80)'
             }}
           >

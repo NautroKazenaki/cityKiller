@@ -74,7 +74,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
         width: '100%',
         height: '100%',
         display: 'flex',
-        alignItems: 'center',
+        // safe: если карточка выше экрана, её начало остаётся видно
+        alignItems: 'safe center',
         justifyContent: 'center',
         padding: 24,
         boxSizing: 'border-box',
@@ -82,7 +83,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
         fontFamily: FONT.sans,
         color: P.ink,
         position: 'relative',
-        overflow: 'hidden'
+        overflowX: 'hidden',
+        overflowY: 'auto'
       }}
     >
       <div
@@ -115,9 +117,11 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
         <div
           style={{
             fontFamily: FONT.mono,
-            fontSize: 10,
-            letterSpacing: '0.34em',
-            color: 'oklch(0.58 0.014 80)'
+            fontSize: 11,
+            letterSpacing: '0.25em',
+            // подпись лежит прямо на столе с лампой и чашкой
+            color: 'oklch(0.86 0.02 80)',
+            textShadow: '0 1px 2px #000, 0 0 10px rgba(0,0,0,.9)'
           }}
         >
           ДЕЛО ОТКРЫТО · ЖДЁМ НАПАРНИКА
@@ -139,8 +143,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
           <div
             style={{
               fontFamily: FONT.mono,
-              fontSize: 9.5,
-              letterSpacing: '0.28em',
+              fontSize: 11,
+              letterSpacing: '0.16em',
               color: 'oklch(0.45 0.03 50)'
             }}
           >
@@ -224,8 +228,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
                 <div
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 10,
-                    letterSpacing: '0.14em',
+                    fontSize: 11,
+                    letterSpacing: '0.07em',
                     color: s.roleFg,
                     marginTop: 3
                   }}
@@ -236,8 +240,8 @@ export function Lobby({ roomCode, myRole, myName, opponentRole, opponentName }: 
               <span
                 style={{
                   fontFamily: FONT.mono,
-                  fontSize: 9.5,
-                  letterSpacing: '0.12em',
+                  fontSize: 11,
+                  letterSpacing: '0.02em',
                   color: s.stateFg
                 }}
               >

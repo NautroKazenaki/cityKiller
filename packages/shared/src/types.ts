@@ -60,6 +60,9 @@ export interface Building {
 
 export type PlayerRole = 'detective' | 'killer';
 
+/** Предел длины имени игрока: клиент не даёт ввести больше, сервер обрезает */
+export const MAX_USERNAME_LENGTH = 24;
+
 export type GamePhase =
   | 'setup' // детектив ставит машину
   | 'night' // ход убийцы: 2 испуга + 1 убийство

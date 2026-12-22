@@ -1,16 +1,9 @@
-import type { BuildingType, CitizenGroup } from '@citykiller/shared';
+import { DISTRICT_NAMES, districtCode, type BuildingType, type CitizenGroup } from '@citykiller/shared';
 import { CHIT, ICON, type ChitColor, type IconName } from './tokens';
 
-/** Названия районов 4×4 из макета. Координаты A1…D4 остаются вторичной подписью. */
-export const DISTRICT_NAMES: string[][] = [
-  ['ВЕРХНИЙ КАРЬЕР', 'ПРИЧАЛЫ', 'ЛАТИНСКИЙ КВАРТАЛ', 'СЕВЕРНАЯ КОСА'],
-  ['ЗАПАДНЫЙ РЯД', 'БИРЖА', 'ПЛОЩАДЬ СЕНАТА', 'ВОСТОЧНЫЙ РЯД'],
-  ['ФОНАРНЫЙ КВАРТАЛ', 'ГОРОДСКОЙ САД', 'СВЯТАЯ КЛАРА', 'РЕЧНОЙ ВОКЗАЛ'],
-  ['АРЕНА', 'ЛИТЕЙНЫЙ', 'УНИВЕРСИТЕТ', 'СТАРЫЙ ГОРОД']
-];
-
+/** Название района для таблички. Координаты A1…D4 остаются вторичной подписью. */
 export function districtTitle(x: number, y: number): string {
-  return DISTRICT_NAMES[y]?.[x] ?? `${String.fromCharCode(65 + x)}${y + 1}`;
+  return (DISTRICT_NAMES[y]?.[x] ?? districtCode(x, y)).toUpperCase();
 }
 
 /**

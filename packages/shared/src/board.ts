@@ -10,7 +10,8 @@ export const SCARES_PER_NIGHT = 2;
 export const MAX_ROUNDS = 6;
 
 export function isInsideBoard(x: number, y: number): boolean {
-  return x >= 0 && x < BOARD_WIDTH && y >= 0 && y < BOARD_HEIGHT;
+  // дробные координаты с клиента районом не считаем: между районами можно было бы спрятаться
+  return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < BOARD_WIDTH && y >= 0 && y < BOARD_HEIGHT;
 }
 
 export function isCorner(x: number, y: number): boolean {

@@ -5,6 +5,7 @@ import { districtTitle } from '@/design/city';
 import { Portrait } from '../Portrait';
 import { GroupPin } from '../GroupPin';
 import { GROUP_LABELS, HEIGHT_SHORT, districtName } from '@/lib/labels';
+import { useStage } from '@/hooks/useStage';
 import { ActionRow, type ActionSpec } from './ActionRow';
 import { leatherBackground } from '@/design/textures';
 
@@ -53,6 +54,101 @@ export function CaseFolder({
   actions,
   children
 }: CaseFolderProps) {
+  const { portrait } = useStage();
+
+  const residentsBlock = citizens.length > 0 && (
+    <div
+      key="residents"
+      style={{
+        padding: '11px 15px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        borderBottom: '1px solid oklch(0.28 0.015 55)'
+      }}
+    >
+      {citizens.map(c => {
+        const tone = STATE_TONES[c.tone];
+        return (
+          <button
+            key={c.citizen.id}
+            onClick={c.onClick}
+            aria-pressed={c.pinned}
+            title="Открыть досье"
+            style={{
+              width: '100%',
+              textAlign: 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 11,
+              padding: '8px 10px',
+              borderRadius: 4,
+              background: c.pinned
+                ? 'oklch(0.3 0.04 78 / .45)'
+                : c.tone === 'ok'
+                  ? 'oklch(0.26 0.02 60 / .45)'
+                  : 'transparent',
+              border: `1px solid ${c.pinned ? 'oklch(0.5 0.1 76)' : tone.rowBd}`,
+              cursor: c.onClick ? 'pointer' : 'default'
+            }}
+          >
+            <Portrait citizen={c.citizen} size={34} scared={c.position.isScared} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: P.ink }}>{c.citizen.job}</div>
+              <div
+                style={{
+                  fontFamily: FONT.mono,
+                  fontSize: 11,
+                  color: 'oklch(0.62 0.014 80)',
+                  marginTop: 2
+                }}
+              >
+                {c.citizen.sex === 'male' ? '♂' : '♀'} {c.citizen.age} · {c.citizen.size} ·{' '}
+                {HEIGHT_SHORT[c.citizen.height]} · {GROUP_LABELS[c.citizen.group].toUpperCase()}
+              </div>
+            </div>
+            <span
+              style={{
+                fontFamily: FONT.mono,
+                fontSize: 11,
+                letterSpacing: 0,
+                padding: '3px 6px',
+                borderRadius: 2,
+                background: tone.bg,
+                color: tone.fg,
+                flexShrink: 0
+              }}
+            >
+              {c.state}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const actionsBlock = (
+    <div key="actions" style={{ padding: portrait ? '10px 12px 12px' : '12px 15px 15px' }}>
+      <div
+        style={{
+          fontFamily: FONT.mono,
+          fontSize: 11,
+          letterSpacing: '0.13em',
+          color: P.gold,
+          marginBottom: 9
+        }}
+      >
+        {actionsTitle}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+        {actions.map(a => (
+          <ActionRow key={a.id} action={a} />
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+
   return (
     <div
       // смена района — кросс-фейд содержимого панели, 180 мс
@@ -68,14 +164,14 @@ export function CaseFolder({
       }}
     >
       {/* заголовок района */}
-      <div style={{ padding: '13px 15px', borderBottom: '1px solid oklch(0.28 0.015 55)' }}>
+      <div style={{ padding: portrait ? '9px 12px' : '13px 15px', borderBottom: '1px solid oklch(0.28 0.015 55)' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ minWidth: 0 }}>
             <div
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 9.5,
-                letterSpacing: '0.22em',
+                fontSize: 11,
+                letterSpacing: '0.11em',
                 color: 'oklch(0.6 0.014 80)'
               }}
             >
@@ -83,16 +179,16 @@ export function CaseFolder({
             </div>
             <h3
               style={{
-                margin: '5px 0 0',
+                margin: portrait ? '3px 0 0' : '5px 0 0',
                 fontFamily: FONT.display,
-                fontSize: 32,
+                fontSize: portrait ? 25 : 32,
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 lineHeight: 1,
                 color: P.ink
               }}
             >
-              {district ? districtTitle(district.x, district.y) : 'Кликните по карте'}
+              {district ? districtTitle(district.x, district.y) : 'Нажмите на карту'}
             </h3>
           </div>
           <div
@@ -111,8 +207,8 @@ export function CaseFolder({
                   key={b.label}
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9,
-                    letterSpacing: '0.14em',
+                    fontSize: 11,
+                    letterSpacing: '0.01em',
                     padding: '3px 7px',
                     borderRadius: 2,
                     background: tone.bg,
@@ -132,93 +228,8 @@ export function CaseFolder({
         </div>
       </div>
 
-      {/* жители района */}
-      {citizens.length > 0 && (
-        <div
-          style={{
-            padding: '11px 15px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            borderBottom: '1px solid oklch(0.28 0.015 55)'
-          }}
-        >
-          {citizens.map(c => {
-            const tone = STATE_TONES[c.tone];
-            return (
-              <div
-                key={c.citizen.id}
-                onClick={c.onClick}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 11,
-                  padding: '8px 10px',
-                  borderRadius: 4,
-                  background: c.pinned
-                    ? 'oklch(0.3 0.04 78 / .45)'
-                    : c.tone === 'ok'
-                      ? 'oklch(0.26 0.02 60 / .45)'
-                      : 'transparent',
-                  border: `1px solid ${c.pinned ? 'oklch(0.5 0.1 76)' : tone.rowBd}`,
-                  cursor: c.onClick ? 'pointer' : 'default'
-                }}
-              >
-                <Portrait citizen={c.citizen} size={34} scared={c.position.isScared} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: P.ink }}>{c.citizen.job}</div>
-                  <div
-                    style={{
-                      fontFamily: FONT.mono,
-                      fontSize: 10,
-                      color: 'oklch(0.62 0.014 80)',
-                      marginTop: 2
-                    }}
-                  >
-                    {c.citizen.sex === 'male' ? '♂' : '♀'} {c.citizen.age} · {c.citizen.size} ·{' '}
-                    {HEIGHT_SHORT[c.citizen.height]} · {GROUP_LABELS[c.citizen.group].toUpperCase()}
-                  </div>
-                </div>
-                <span
-                  style={{
-                    fontFamily: FONT.mono,
-                    fontSize: 9,
-                    letterSpacing: '0.12em',
-                    padding: '3px 6px',
-                    borderRadius: 2,
-                    background: tone.bg,
-                    color: tone.fg,
-                    flexShrink: 0
-                  }}
-                >
-                  {c.state}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* доступные действия */}
-      <div style={{ padding: '12px 15px 15px' }}>
-        <div
-          style={{
-            fontFamily: FONT.mono,
-            fontSize: 9.5,
-            letterSpacing: '0.24em',
-            color: P.gold,
-            marginBottom: 9
-          }}
-        >
-          {actionsTitle}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          {actions.map(a => (
-            <ActionRow key={a.id} action={a} />
-          ))}
-        </div>
-        {children}
-      </div>
+      {/* на узком экране действия важнее: жителей и так видно на карте */}
+      {portrait ? [actionsBlock, residentsBlock] : [residentsBlock, actionsBlock]}
     </div>
   );
 }

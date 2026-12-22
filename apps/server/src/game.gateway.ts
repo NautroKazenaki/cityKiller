@@ -6,7 +6,7 @@ import {
   WebSocketGateway,
   WebSocketServer
 } from '@nestjs/websockets';
-import { GameCommand, PlayerRole, applyCommand } from '@citykiller/shared';
+import { ApplyResult, GameCommand, MAX_USERNAME_LENGTH, PlayerRole, applyCommand } from '@citykiller/shared';
 import { Server, Socket } from 'socket.io';
 import { AuthService } from './auth.service';
 import { BotRunnerService } from './bot-runner.service';
@@ -71,11 +71,11 @@ export class GameGateway implements OnGatewayDisconnect {
     authToken: string | undefined
   ): { username: string; userId: string | null } | { error: string } {
     if (authToken) {
-      const user = this.auth.userByToken(authToken);
+      const user = typeof authToken === 'string' ? this.auth.userByToken(authToken) : null;
       if (!user) return { error: 'Вход в аккаунт устарел — войдите заново' };
       return { username: user.login, userId: user.id };
     }
-    const name = username?.trim();
+    const name = typeof username === 'string' ? username.trim().slice(0, MAX_USERNAME_LENGTH) : '';
     if (!name) return { error: 'Укажите имя' };
     return { username: name, userId: null };
   }
@@ -137,6 +137,7 @@ export class GameGateway implements OnGatewayDisconnect {
       dto.withBot === true,
       who.userId
     );
+    this.leaveOtherRooms(socket, room);
     if (room.state) {
       // партия против бота стартует сразу — отдадим состояние и запустим его ход
       setTimeout(() => {
@@ -154,7 +155,7 @@ export class GameGateway implements OnGatewayDisconnect {
 
   @SubscribeMessage('room:join')
   handleJoin(@MessageBody() dto: JoinRoomDto, @ConnectedSocket() socket: Socket) {
-    if (!dto?.roomCode) {
+    if (!dto?.roomCode || typeof dto.roomCode !== 'string') {
       return { ok: false as const, error: 'Укажите код комнаты и имя' };
     }
     const who = this.identify(dto.username, dto.authToken);
@@ -162,6 +163,7 @@ export class GameGateway implements OnGatewayDisconnect {
     const result = this.rooms.joinRoom(dto.roomCode, who.username, socket.id, who.userId);
     if ('error' in result) return { ok: false as const, error: result.error };
 
+    this.leaveOtherRooms(socket, result.room);
     this.broadcastRoom(result.room);
     return {
       ok: true as const,
@@ -173,19 +175,23 @@ export class GameGateway implements OnGatewayDisconnect {
 
   @SubscribeMessage('room:rejoin')
   handleRejoin(@MessageBody() dto: RejoinDto, @ConnectedSocket() socket: Socket) {
-    if (!dto?.roomCode || !dto?.playerToken) {
+    if (!dto?.roomCode || typeof dto.roomCode !== 'string' || !dto.playerToken) {
       return { ok: false as const, error: 'Нет данных для переподключения' };
     }
     const result = this.rooms.rejoin(dto.roomCode, dto.playerToken, socket.id);
     if ('error' in result) return { ok: false as const, error: result.error };
 
+    this.leaveOtherRooms(socket, result.room);
     this.broadcastRoom(result.room);
+    // Таймер хода бота живёт в памяти: после перезапуска сервера его нет, и без
+    // этого партия, прерванная на ходу бота, не сдвинулась бы никогда
+    if (!this.botTimers.has(result.room.roomCode)) this.scheduleBotMove(result.room);
     return { ok: true as const, role: result.role, roomCode: result.room.roomCode };
   }
 
   @SubscribeMessage('game:action')
   handleAction(@MessageBody() dto: ActionDto) {
-    const room = this.rooms.getRoom(dto?.roomCode ?? '');
+    const room = typeof dto?.roomCode === 'string' ? this.rooms.getRoom(dto.roomCode) : undefined;
     if (!room || !room.state) return { ok: false as const, error: 'Игра не найдена' };
 
     let role: PlayerRole | null = null;
@@ -194,7 +200,13 @@ export class GameGateway implements OnGatewayDisconnect {
     }
     if (!role) return { ok: false as const, error: 'Вы не участник этой игры' };
 
-    const result = applyCommand(room.state, role, dto.command);
+    let result: ApplyResult;
+    try {
+      result = applyCommand(room.state, role, dto.command);
+    } catch {
+      // команда не той формы: без ответа клиент ждал бы подтверждения вечно
+      return { ok: false as const, error: 'Некорректная команда' };
+    }
     if (!result.ok) return { ok: false as const, error: result.error };
 
     room.state = result.state;
@@ -275,10 +287,12 @@ export class GameGateway implements OnGatewayDisconnect {
     });
   }
 
+  /** Игрок вошёл в комнату current — соперники в прежних увидят, что он ушёл */
+  private leaveOtherRooms(socket: Socket, current?: Room): void {
+    for (const room of this.rooms.releaseSocket(socket.id, current)) this.broadcastRoom(room);
+  }
+
   handleDisconnect(socket: Socket): void {
-    const found = this.rooms.markDisconnected(socket.id);
-    if (found) {
-      this.broadcastRoom(found.room);
-    }
+    this.leaveOtherRooms(socket);
   }
 }

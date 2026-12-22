@@ -2,9 +2,10 @@ import type { Building, Citizen, CitizenPosition, Victim } from '@citykiller/sha
 import { FONT, P } from '@/design/tokens';
 import { BUILDING_SHORT, buildingPath, districtTitle } from '@/design/city';
 import { buildingArt } from '@/design/sceneArt';
-import { BUILDING_LABELS } from '@/lib/labels';
+import { BUILDING_LABELS, districtName } from '@/lib/labels';
 import { Chit, type ChitMarker } from './Chit';
 import { PROPS } from '@/design/propsArt';
+import { useStage } from '@/hooks/useStage';
 
 export interface DistrictCellProps {
   x: number;
@@ -18,6 +19,9 @@ export interface DistrictCellProps {
   crimePhoto?: string;
   selected: boolean;
   available: boolean;
+  /** Район можно открыть с клавиатуры; tabStop — с него начинается обход карты */
+  focusable: boolean;
+  tabStop: boolean;
   policeTokenIds: number[];
   selectableCitizenIds: number[];
   /** Жители, выбранные для текущего перемещения */
@@ -34,6 +38,9 @@ export interface DistrictCellProps {
   onCitizenInspect?: (citizenId: number) => void;
 }
 
+/** Размер жетона по числу жителей в районе: на телефоне крупнее, чтобы попасть пальцем */
+const CHIT_SIZE = { desk: [58, 52, 52], compact: [78, 74, 56] };
+
 /**
  * Район на игровом листе. Своего фона, рамки и радиуса не имеет — существует
  * за счёт сквозного арта, пунктирной высечки и таблички.
@@ -49,6 +56,8 @@ export function DistrictCell({
   crimePhoto,
   selected,
   available,
+  focusable,
+  tabStop,
   policeTokenIds,
   selectableCitizenIds,
   pendingCitizenIds,
@@ -60,6 +69,7 @@ export function DistrictCell({
   onCitizenClick,
   onCitizenInspect
 }: DistrictCellProps) {
+  const { compact } = useStage();
   const clickable = available || selected || !!onDistrictClick;
   const art = building ? buildingArt(building.type) : undefined;
   const here = positions.filter(p => p.districtX === x && p.districtY === y && !p.isDead);
@@ -79,6 +89,18 @@ export function DistrictCell({
       : 'oklch(0.4 0.03 60 / .45)';
   const plateFg = selected ? 'oklch(0.97 0.02 85)' : night ? 'oklch(0.94 0.02 285)' : P.paperInk;
 
+  // рядом с местом преступления домик сжимается в значок у таблички — ей остаётся меньше места
+  const plateSize = compact ? (building && crime ? 12 : 15) : 12;
+  const chitSize = (compact ? CHIT_SIZE.compact : CHIT_SIZE.desk)[Math.min(here.length, 3) - 1];
+  const about = [
+    `${districtTitle(x, y)}, ${districtName(x, y)}`,
+    `жителей ${here.length}`,
+    building && BUILDING_LABELS[building.type],
+    hasCar && 'машина детектива',
+    crime && 'место преступления',
+    available && 'можно выбрать'
+  ].filter(Boolean);
+
   return (
     <div
       onClick={clickable ? onDistrictClick : undefined}
@@ -92,9 +114,31 @@ export function DistrictCell({
         transition: 'background .18s ease'
       }}
     >
+      {/* невидимая кнопка на весь район: клавиатура и экранный диктор. Клик всплывает в район */}
+      {focusable && (
+        <button
+          type="button"
+          data-district={`${x}-${y}`}
+          tabIndex={tabStop ? 0 : -1}
+          aria-label={about.join(', ')}
+          aria-pressed={selected}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'inherit',
+            outlineOffset: -4
+          }}
+        />
+      )}
+
       {/* табличка района */}
       <div
         style={{
+          position: 'relative',
+          pointerEvents: 'none',
           display: 'inline-flex',
           alignItems: 'center',
           gap: 6,
@@ -108,9 +152,10 @@ export function DistrictCell({
         <span
           style={{
             fontFamily: FONT.mono,
-            fontSize: 9,
+            fontSize: plateSize,
+            lineHeight: 1.25,
             fontWeight: 600,
-            letterSpacing: '0.12em',
+            letterSpacing: compact ? 0 : '0.02em',
             color: plateFg,
             whiteSpace: 'nowrap'
           }}
@@ -128,12 +173,12 @@ export function DistrictCell({
             position: 'absolute',
             right: 3,
             // под строкой таблички района: длинные названия не наезжают на домик
-            top: 21,
+            top: compact ? 27 : 24,
             width: 58,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            pointerEvents: 'auto'
+            pointerEvents: compact ? 'none' : 'auto'
           }}
         >
           <img
@@ -155,9 +200,9 @@ export function DistrictCell({
             style={{
               marginTop: -3,
               fontFamily: FONT.mono,
-              fontSize: 7.5,
+              fontSize: compact ? 13 : 11,
               fontWeight: 600,
-              letterSpacing: '0.12em',
+              letterSpacing: 0,
               lineHeight: 1,
               padding: '2px 4px',
               borderRadius: 2,
@@ -176,14 +221,14 @@ export function DistrictCell({
           title={BUILDING_LABELS[building.type]}
           style={{
             position: 'absolute',
-            right: 7,
-            top: 7,
+            right: 5,
+            top: 6,
             display: 'flex',
             alignItems: 'center',
             gap: 5,
             background: 'oklch(0.34 0.02 60)',
             borderRadius: 2,
-            padding: '3px 6px 3px 4px',
+            padding: art ? 2 : '3px 6px 3px 4px',
             boxShadow: '0 1px 0 oklch(0.6 0.03 65 / .45) inset, 0 2px 4px rgba(0,0,0,.3)'
           }}
         >
@@ -192,7 +237,7 @@ export function DistrictCell({
               src={art}
               alt=""
               draggable={false}
-              style={{ width: 18, height: 18, margin: '-3px 0', objectFit: 'contain', display: 'block', flexShrink: 0 }}
+              style={{ width: 20, height: 18, objectFit: 'contain', display: 'block', flexShrink: 0 }}
             />
           ) : (
           <svg
@@ -206,16 +251,12 @@ export function DistrictCell({
             <path d={buildingPath(building.type)} />
           </svg>
           )}
-          <span
-            style={{
-              fontFamily: FONT.mono,
-              fontSize: 8,
-              letterSpacing: '0.14em',
-              color: 'oklch(0.86 0.09 82)'
-            }}
-          >
-            {BUILDING_SHORT[building.type]}
-          </span>
+          {/* со значком подпись не нужна: рядом табличка района, места на оба слова нет */}
+          {!art && (
+            <span style={{ fontFamily: FONT.mono, fontSize: 11, color: 'oklch(0.86 0.09 82)' }}>
+              {BUILDING_SHORT[building.type]}
+            </span>
+          )}
         </div>
       )}
 
@@ -248,12 +289,13 @@ export function DistrictCell({
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: 9,
+          bottom: 10,
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          gap: 5,
-          padding: '0 7px'
+          gap: here.length === 3 ? (compact ? 1 : 3) : 5,
+          // пустое место между жетонами принадлежит району
+          pointerEvents: 'none'
         }}
       >
         {here.map(pos => {
@@ -263,7 +305,13 @@ export function DistrictCell({
             <Chit
               key={pos.citizenId}
               citizen={citizen}
-              big={here.length === 1}
+              size={chitSize}
+              dimmed={
+                selectableCitizenIds.length > 0 &&
+                !selectableCitizenIds.includes(pos.citizenId) &&
+                !markers[pos.citizenId]
+              }
+              labelTop={compact && y === 3}
               scared={pos.isScared}
               token={policeTokenIds.includes(pos.citizenId)}
               selectable={selectableCitizenIds.includes(pos.citizenId)}
@@ -365,9 +413,10 @@ export function DistrictCell({
               <span
                 style={{
                   fontFamily: FONT.mono,
-                  fontSize: 7,
-                  lineHeight: '12px',
-                  letterSpacing: '0.14em',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  lineHeight: '13px',
+                  letterSpacing: '0.04em',
                   color: 'oklch(0.42 0.12 28)'
                 }}
               >
@@ -400,8 +449,8 @@ export function DistrictCell({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 7,
-              letterSpacing: '0.14em',
+              fontSize: 10.5,
+              letterSpacing: '0.04em',
               color: 'oklch(0.4 0.05 40)'
             }}
           >

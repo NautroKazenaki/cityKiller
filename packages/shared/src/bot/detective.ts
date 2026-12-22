@@ -145,19 +145,40 @@ export function consistentHypotheses(state: GameState): Hypothesis[] {
 }
 
 /**
- * Вес гипотезы. Отсечь её может только ответ честного жителя; ответ того, кто
- * при этой гипотезе вправе лгать, её не опровергает — но и не поддерживает:
- * он мог сказать что угодно. Каждый такой ответ делит вес пополам. Без веса
- * любой житель оставался бы подозреваемым через гипотезу «допрошенный — его
- * помощник», и ни один вопрос не сужал бы круг.
+ * Как часто тот, кто вправе лгать, действительно лжёт. Подобрано партиями бот
+ * против бота: при 0,5 ответ возможного лжеца не значил бы ничего, а выше 0,7
+ * детектив слишком легко попадается на правду, сказанную для отвода глаз.
  */
-function hypothesisWeight(state: GameState, h: Hypothesis): number {
-  let liars = 0;
+const LIE_RATE = 0.7;
+
+/** Вероятность такого ответа от того, кто вправе лгать, если убийца — suspect */
+function liarAnswerProbability(
+  suspect: Citizen,
+  attribute: QuestionAttribute,
+  value: QuestionValue,
+  answer: boolean,
+  lieRate: number
+): number {
+  const truth = suspect[attribute] === value;
+  return answer === truth ? 1 - lieRate : lieRate;
+}
+
+/**
+ * Вес гипотезы. Отсечь её может только ответ честного жителя; ответ того, кто
+ * при этой гипотезе вправе лгать, её не опровергает, а лишь делает более или
+ * менее вероятной: лгут чаще, чем говорят правду. Без веса любой житель
+ * оставался бы подозреваемым через гипотезу «допрошенный — его помощник»,
+ * и ни один вопрос не сужал бы круг.
+ */
+function hypothesisWeight(state: GameState, h: Hypothesis, lieRate: number): number {
+  const suspect = citizenOf(state, h.killerId)!;
+  let weight = 1;
   for (const a of state.answers) {
     const who = citizenOf(state, a.citizenId);
-    if (who && canLie(h, who)) liars++;
+    if (who && canLie(h, who)) {
+      weight *= liarAnswerProbability(suspect, a.attribute, a.value, a.answer, lieRate);
+    }
   }
-  let weight = Math.pow(0.5, liars);
 
   // Убийца пугает тех, кто может его выдать, а своих бережёт: запуганный лжец
   // при этой гипотезе — ход против собственных интересов. Так же со жертвами из
@@ -182,15 +203,18 @@ const ALLY_VICTIM_FACTOR = 0.6;
 export interface WeightedHypotheses {
   hs: Hypothesis[];
   ws: number[];
+  /** С какой частотой лжи посчитаны веса: с ней же оцениваются будущие вопросы */
+  lieRate: number;
 }
 
-export function weighHypotheses(state: GameState): WeightedHypotheses {
+/** lieRate другой, чем у самого детектива, берёт бот-убийца: он играет и против людей */
+export function weighHypotheses(state: GameState, lieRate = LIE_RATE): WeightedHypotheses {
   const hs = consistentHypotheses(state);
-  return { hs, ws: hs.map(h => hypothesisWeight(state, h)) };
+  return { hs, ws: hs.map(h => hypothesisWeight(state, h, lieRate)), lieRate };
 }
 
 /** Вероятность того, что убийца — этот житель */
-export function killerMarginal({ hs, ws }: WeightedHypotheses): Map<number, number> {
+export function killerMarginal({ hs, ws }: Pick<WeightedHypotheses, 'hs' | 'ws'>): Map<number, number> {
   const mass = new Map<number, number>();
   hs.forEach((h, i) => mass.set(h.killerId, (mass.get(h.killerId) ?? 0) + ws[i]));
   const total = [...mass.values()].reduce((s, w) => s + w, 0) || 1;
@@ -217,8 +241,8 @@ function entropy(mass: Map<number, number>): number {
 
 /**
  * Сколько неопределённости останется после вопроса в среднем. Честный житель
- * отвечает по признакам убийцы гипотезы; тот, кто может лгать, — любым из двух
- * ответов с равной вероятностью.
+ * отвечает по признакам убийцы гипотезы; тот, кто может лгать, — как придётся,
+ * но чаще неправдой (LIE_RATE).
  */
 function expectedEntropy(
   state: GameState,
@@ -235,14 +259,15 @@ function expectedEntropy(
   const add = (m: Map<number, number>, id: number, w: number) => m.set(id, (m.get(id) ?? 0) + w);
   wh.hs.forEach((h, i) => {
     const w = wh.ws[i];
+    const killer = citizenOf(state, h.killerId)!;
     if (!asked || canLie(h, asked)) {
-      add(yes, h.killerId, w / 2);
-      add(no, h.killerId, w / 2);
-      pYes += w / 2;
-      pNo += w / 2;
+      const saysYes = w * liarAnswerProbability(killer, attribute, value, true, wh.lieRate);
+      add(yes, h.killerId, saysYes);
+      add(no, h.killerId, w - saysYes);
+      pYes += saysYes;
+      pNo += w - saysYes;
       return;
     }
-    const killer = citizenOf(state, h.killerId)!;
     if (killer[attribute] === value) {
       add(yes, h.killerId, w);
       pYes += w;
@@ -359,8 +384,10 @@ function entropyOf(weights: number[]): number {
 /**
  * Во сколько раз бит о мотиве ценнее бита о личности. Обвинение верно, только
  * если угаданы и профессия, и мотив, поэтому обе неопределённости в одной валюте.
+ * Мотив чуть дороже: о нём говорят только жетоны и рисунок жертв, а личность
+ * уточняет каждый допрос.
  */
-const MOTIVE_BIT_WEIGHT = 1;
+const MOTIVE_BIT_WEIGHT = 1.5;
 
 /** Что детектив знает сейчас: подозреваемые и мотивы с вероятностями */
 interface Beliefs {

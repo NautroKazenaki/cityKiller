@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GameCommand, GameView, PlayerRole } from '@citykiller/shared';
 import { emitWithAck, getSocket } from '@/lib/socket';
-import { loadSession, type GameSession } from '@/lib/session';
+import { closeSession, loadSession, touchSession, type GameSession } from '@/lib/session';
 
 export interface RoomInfo {
   roomCode: string;
@@ -45,7 +45,10 @@ export function useGameRoom(roomCode: string): GameRoom {
     const socket = getSocket();
 
     const onRoomUpdate = (info: RoomInfo) => setRoomInfo(info);
-    const onGameState = (state: GameView) => setView(state);
+    const onGameState = (state: GameView) => {
+      setView(state);
+      if (state.phase === 'finished') closeSession(session.roomCode);
+    };
     const onConnect = () => setOnline(true);
     const onDisconnect = () => setOnline(false);
     socket.on('room:update', onRoomUpdate);
@@ -60,8 +63,11 @@ export function useGameRoom(roomCode: string): GameRoom {
         { roomCode: session.roomCode, playerToken: session.playerToken }
       );
       if (!result.ok) {
+        // комнаты или места в ней больше нет: меню не должно звать обратно
+        closeSession(session.roomCode);
         setConnectionError(result.error ?? 'Не удалось подключиться к комнате');
       } else {
+        touchSession(session.roomCode);
         setConnectionError(null);
         setJoined(true);
       }

@@ -5,8 +5,9 @@ import type {
   PoliceTokenAnswer
 } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
-import { GROUP_CHIT, groupRing, monogram } from '@/design/city';
+import { GROUP_CHIT } from '@/design/city';
 import { ATTRIBUTE_LABELS, valueLabel } from '@/lib/labels';
+import { Portrait } from '../Portrait';
 
 interface JournalProps {
   citizens: Citizen[];
@@ -89,8 +90,8 @@ export function Journal({
         padding: '0 8px 7px 0',
         width,
         fontFamily: FONT.mono,
-        fontSize: 9,
-        letterSpacing: '0.16em',
+        fontSize: 11,
+        letterSpacing: '0.02em',
         fontWeight: 400,
         color: 'oklch(0.58 0.014 80)',
         whiteSpace: 'nowrap'
@@ -139,28 +140,7 @@ export function Journal({
               </td>
               <td style={{ padding: '7px 8px 7px 0', verticalAlign: 'top' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  {r.citizen && (
-                    <span
-                      style={{
-                        width: 22,
-                        height: 22,
-                        flexShrink: 0,
-                        borderRadius: 9999,
-                        background: P.paper,
-                        border: `2px solid ${groupRing(r.citizen.group)}`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontFamily: FONT.display,
-                        fontSize: 11,
-                        fontWeight: 800,
-                        color: P.paperInk,
-                        opacity: dead ? 0.45 : 1
-                      }}
-                    >
-                      {monogram(r.citizen.job)}
-                    </span>
-                  )}
+                  {r.citizen && <Portrait citizen={r.citizen} size={26} ring={2} dead={dead} />}
                   <span style={{ minWidth: 0 }}>
                     <span
                       style={{
@@ -177,7 +157,7 @@ export function Journal({
                       style={{
                         display: 'block',
                         fontFamily: FONT.mono,
-                        fontSize: 9.5,
+                        fontSize: 11,
                         color: 'oklch(0.58 0.014 80)'
                       }}
                     >
@@ -204,8 +184,8 @@ export function Journal({
                     style={{
                       display: 'block',
                       fontFamily: FONT.mono,
-                      fontSize: 8.5,
-                      letterSpacing: '0.1em',
+                      fontSize: 11,
+                      letterSpacing: 0,
                       color: 'oklch(0.78 0.12 30)',
                       marginTop: 3
                     }}
@@ -219,8 +199,8 @@ export function Journal({
                   style={{
                     display: 'inline-block',
                     fontFamily: FONT.mono,
-                    fontSize: 9.5,
-                    letterSpacing: '0.1em',
+                    fontSize: 11,
+                    letterSpacing: 0,
                     padding: '3px 7px',
                     borderRadius: 2,
                     whiteSpace: 'nowrap',
@@ -243,8 +223,8 @@ export function Journal({
                     style={{
                       display: 'block',
                       fontFamily: FONT.mono,
-                      fontSize: 8.5,
-                      letterSpacing: '0.1em',
+                      fontSize: 11,
+                      letterSpacing: 0,
                       color: 'oklch(0.6 0.05 250)',
                       marginTop: 3
                     }}
@@ -256,18 +236,19 @@ export function Journal({
                 {r.answerId && onToggleAnswer && (
                   <button
                     onClick={() => onToggleAnswer(r.answerId!)}
+                    aria-pressed={!ignored}
                     title={ignored ? 'Снова учитывать этот ответ' : 'Не учитывать этот ответ в таблице'}
                     style={{
                       display: 'block',
                       marginTop: 4,
-                      padding: '2px 5px',
+                      padding: '3px 7px',
                       borderRadius: 2,
                       border: `1px solid ${ignored ? 'oklch(0.45 0.1 27)' : 'oklch(0.34 0.015 55)'}`,
                       background: ignored ? 'oklch(0.28 0.05 27)' : 'transparent',
                       color: ignored ? 'oklch(0.84 0.09 30)' : 'oklch(0.62 0.014 80)',
                       fontFamily: FONT.mono,
-                      fontSize: 8.5,
-                      letterSpacing: '0.1em',
+                      fontSize: 11,
+                      letterSpacing: 0,
                       whiteSpace: 'nowrap',
                       cursor: 'pointer'
                     }}

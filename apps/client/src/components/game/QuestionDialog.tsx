@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import type { Citizen, QuestionAttribute, QuestionValue } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
-import { groupRing, monogram } from '@/design/city';
 import { ATTRIBUTE_LABELS, ATTRIBUTE_VALUES, GROUP_LABELS, questionText } from '@/lib/labels';
 import { leatherBackground } from '@/design/textures';
+import { useDialog } from '@/hooks/useDialog';
+import type { AnswerPreview } from '@/lib/deduction';
 import { GroupPin } from './GroupPin';
+import { Portrait } from './Portrait';
 
 interface QuestionDialogProps {
   citizen: Citizen | null;
   viaDiner: boolean;
+  /** Сколько подозреваемых оставит каждый ответ */
+  preview: (attribute: QuestionAttribute, value: QuestionValue) => AnswerPreview;
   onSubmit: (attribute: QuestionAttribute, value: QuestionValue) => void;
   onClose: () => void;
 }
@@ -17,11 +21,14 @@ interface QuestionDialogProps {
  * Вопрос жителю. Модалка оправдана: вопрос тратит возможность и ответ уже не отменить.
  * Спрашивать можно только о характеристиках убийцы — четыре признака, значения на выбор.
  */
-export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: QuestionDialogProps) {
+export function QuestionDialog({ citizen, viaDiner, preview, onSubmit, onClose }: QuestionDialogProps) {
   const [attribute, setAttribute] = useState<QuestionAttribute>('sex');
   const [value, setValue] = useState<QuestionValue>('male');
 
+  const box = useDialog<HTMLDivElement>(!!citizen, onClose);
+
   if (!citizen) return null;
+  const outcome = preview(attribute, value);
   const attributes = Object.keys(ATTRIBUTE_LABELS) as QuestionAttribute[];
 
   return (
@@ -39,15 +46,22 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
       onClick={onClose}
     >
       <div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-label={`Допрос: ${citizen.job}`}
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
         style={{
           width: 560,
-          maxWidth: 'calc(var(--stage-w, 100vw) - 40px)',
+          maxWidth: 'calc(var(--stage-w, 100vw) - 20px)',
+          maxHeight: 'calc(var(--stage-h, 100vh) - 16px)',
           background: leatherBackground(),
           border: '1px solid oklch(0.3 0.015 55)',
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,
-          overflow: 'hidden'
+          overflowX: 'hidden',
+          overflowY: 'auto'
         }}
       >
         <div
@@ -62,8 +76,8 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 10,
-              letterSpacing: '0.24em',
+              fontSize: 11,
+              letterSpacing: '0.16em',
               color: 'oklch(0.6 0.014 80)'
             }}
           >
@@ -73,8 +87,8 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
             <span
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 9,
-                letterSpacing: '0.14em',
+                fontSize: 11,
+                letterSpacing: '0.01em',
                 padding: '3px 7px',
                 borderRadius: 2,
                 background: 'oklch(0.28 0.015 55)',
@@ -95,32 +109,13 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
             borderBottom: '1px solid oklch(0.28 0.015 55)'
           }}
         >
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              flexShrink: 0,
-              borderRadius: 9999,
-              background: P.paper,
-              border: `2.5px solid ${groupRing(citizen.group)}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: SHADOW.card
-            }}
-          >
-            <span
-              style={{ fontFamily: FONT.display, fontSize: 21, fontWeight: 800, color: P.paperInk }}
-            >
-              {monogram(citizen.job)}
-            </span>
-          </div>
+          <Portrait citizen={citizen} size={50} ring={3} style={{ boxShadow: SHADOW.card }} />
           <div>
             <div style={{ fontSize: 15, fontWeight: 600, color: P.ink }}>{citizen.job}</div>
             <div
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 10,
+                fontSize: 11,
                 color: 'oklch(0.62 0.014 80)',
                 marginTop: 2,
                 display: 'flex',
@@ -181,6 +176,8 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
             </span>
           </div>
 
+          <Outcome outcome={outcome} />
+
           <div style={{ display: 'flex', gap: 9 }}>
             <button
               onClick={onClose}
@@ -226,14 +223,54 @@ export function QuestionDialog({ citizen, viaDiner, onSubmit, onClose }: Questio
   );
 }
 
+/** Что изменит ответ: по этим двум числам и выбирают вопрос */
+function Outcome({ outcome }: { outcome: AnswerPreview }) {
+  const { now, yes, no, yesConflicts, noConflicts } = outcome;
+  const useless = (yes === now || no === now) && (yes === 0 || no === 0);
+  const cell = (label: string, left: number, conflict: boolean) => (
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        padding: '9px 12px',
+        borderRadius: 4,
+        border: `1px solid ${conflict ? 'oklch(0.45 0.1 27)' : 'oklch(0.33 0.015 55)'}`,
+        background: conflict ? 'oklch(0.26 0.05 27 / .45)' : 'oklch(0.21 0.012 55)'
+      }}
+    >
+      <div style={{ fontSize: 12.5, color: 'oklch(0.72 0.014 80)' }}>Если «{label}»</div>
+      <div style={{ marginTop: 2, fontSize: 14, fontWeight: 600, color: conflict ? 'oklch(0.86 0.08 30)' : P.ink }}>
+        {conflict ? 'кто-то солгал' : left === now ? 'никого не исключит' : left === 0 ? 'никого не останется' : `останется ${left}`}
+      </div>
+    </div>
+  );
+  return (
+    <div aria-live="polite">
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 7, fontSize: 12.5, color: 'oklch(0.72 0.014 80)' }}>
+        <span>Если поверить ответу</span>
+        <span>сейчас под подозрением: {now}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 7 }}>
+        {cell('да', yes, yesConflicts)}
+        {cell('нет', no, noConflicts)}
+      </div>
+      {useless && (
+        <p style={{ margin: '7px 0 0', fontSize: 12.5, lineHeight: 1.45, color: 'oklch(0.8 0.08 80)' }}>
+          Журнал уже отвечает на этот вопрос. Спрашивать стоит, только чтобы поймать на лжи.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
       <div
         style={{
           fontFamily: FONT.mono,
-          fontSize: 9.5,
-          letterSpacing: '0.22em',
+          fontSize: 11,
+          letterSpacing: '0.11em',
           color: 'oklch(0.6 0.014 80)',
           marginBottom: 7
         }}
@@ -249,8 +286,9 @@ function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () 
   return (
     <button
       onClick={onClick}
+      aria-pressed={on}
       style={{
-        height: 34,
+        height: 38,
         padding: '0 13px',
         borderRadius: 3,
         border: `1px solid ${on ? 'oklch(0.52 0.12 78)' : 'oklch(0.36 0.015 55)'}`,

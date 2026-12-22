@@ -80,6 +80,8 @@ export const LAYOUT = {
   gap: 18,
   pad: 14,
   leftCol: 340,
+  /** Высота шапки в телефонной раскладке */
+  compactBar: 48,
   sheet: 720,
   sheetHeight: 810,
   city: 690,

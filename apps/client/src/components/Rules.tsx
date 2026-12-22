@@ -333,8 +333,8 @@ function Head({ children }: { children: React.ReactNode }) {
     <div
       style={{
         fontFamily: FONT.mono,
-        fontSize: 9.5,
-        letterSpacing: '0.24em',
+        fontSize: 11,
+        letterSpacing: '0.13em',
         color: P.gold,
         margin: '22px 0 10px'
       }}

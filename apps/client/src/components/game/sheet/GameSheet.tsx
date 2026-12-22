@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 import type { Building, Citizen, CitizenPosition, PoliceToken, Victim } from '@citykiller/shared';
 import { KILLS_TO_WIN } from '@citykiller/shared';
 import { FONT, LAYOUT, P, SHADOW } from '@/design/tokens';
 import { generateCityIn, seedFromId } from '@/design/cityArt';
 import { GROUP_CHIT, groupRing } from '@/design/city';
-import { HEIGHT_SHORT } from '@/lib/labels';
+import { GROUP_LABELS, HEIGHT_SHORT } from '@/lib/labels';
 import { DistrictCell } from './DistrictCell';
 import { DetectiveCar } from './DetectiveCar';
 import { useChitFlip } from './useChitFlip';
@@ -13,6 +13,7 @@ import { TEX, paperGrain } from '@/design/textures';
 import { crimePhoto, crimePhotoByIndex } from '@/design/crime';
 import { OVERLAY, cityMapFor } from '@/design/sceneArt';
 import { PROPS } from '@/design/propsArt';
+import { useStage } from '@/hooks/useStage';
 
 export interface GameSheetProps {
   gameId: string;
@@ -25,6 +26,8 @@ export interface GameSheetProps {
   availableDistricts?: Array<{ x: number; y: number }>;
   selectedDistrict?: { x: number; y: number } | null;
   onDistrictClick?: (x: number, y: number) => void;
+  /** Можно ли открывать любой район; иначе с клавиатуры доступны только подсвеченные */
+  browseDistricts?: boolean;
   selectableCitizenIds?: number[];
   /** Жители, выбранные для текущего перемещения */
   pendingCitizenIds?: number[];
@@ -44,26 +47,60 @@ export interface GameSheetProps {
 const PHASE_RULES = [
   {
     n: '1',
-    text: 'Ночь: убийца пугает двоих и убивает одного',
+    text: 'Ночь: два испуга, одна жертва',
     bd: 'oklch(0.5 0.12 300)',
     bg: 'oklch(0.86 0.04 300)',
     numFg: 'oklch(0.35 0.1 300)'
   },
   {
     n: '2',
-    text: 'Место преступления: машина выезжает, жители расселяются',
+    text: 'Утро: расселить место убийства',
     bd: 'oklch(0.45 0.1 27)',
     bg: 'oklch(0.88 0.035 40)',
     numFg: 'oklch(0.4 0.1 30)'
   },
   {
     n: '3',
-    text: 'День: 2 перемещения и 2 возможности детектива',
+    text: 'День: 2 переезда, 2 возможности',
     bd: 'oklch(0.55 0.12 78)',
     bg: 'oklch(0.88 0.06 82)',
     numFg: 'oklch(0.4 0.1 72)'
+  },
+  {
+    n: '4',
+    text: 'Город: каждый двигает группу',
+    bd: 'oklch(0.5 0.08 150)',
+    bg: 'oklch(0.88 0.04 150)',
+    numFg: 'oklch(0.36 0.08 150)'
   }
 ];
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+};
+
+/** Стрелки ходят по районам, как по шахматной доске: один Tab — вся карта */
+function moveDistrictFocus(e: KeyboardEvent<HTMLDivElement>) {
+  const step = ARROWS[e.key];
+  const from = (e.target as HTMLElement).dataset.district;
+  if (!step || !from) return;
+  e.preventDefault();
+  let [x, y] = from.split('-').map(Number);
+  // недоступные районы перешагиваем
+  for (;;) {
+    x += step[0];
+    y += step[1];
+    if (x < 0 || y < 0 || x > 3 || y > 3) return;
+    const next = e.currentTarget.querySelector<HTMLElement>(`[data-district="${x}-${y}"]`);
+    if (next) {
+      next.focus();
+      return;
+    }
+  }
+}
 
 const ROW_MARKS = [
   { n: '1', flex: '690 0 0', bg: 'oklch(0.87 0.028 82)' },
@@ -74,10 +111,13 @@ const ROW_MARKS = [
 ];
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V · ФИНАЛ'];
+/** Ширина карточки жертвы в нижнем ряду */
+const VICTIM_W = 80;
 
 /**
  * Игровой лист: 690 город + 30 полоса рядов по ширине, 690 город + 120 пятый ряд по высоте.
  * Единственный светлый объект на экране и единственная кликабельная поверхность игры.
+ * В компактной раскладке остаётся только город: ряды и порядок хода там не поместить.
  */
 export function GameSheet({
   gameId,
@@ -90,6 +130,7 @@ export function GameSheet({
   availableDistricts = [],
   selectedDistrict = null,
   onDistrictClick,
+  browseDistricts = true,
   selectableCitizenIds = [],
   pendingCitizenIds = [],
   markers = {},
@@ -99,6 +140,9 @@ export function GameSheet({
   onCitizenClick,
   onCitizenInspect
 }: GameSheetProps) {
+  const { compact, mapScale } = useStage();
+  const sheetW = compact ? LAYOUT.city : LAYOUT.sheet;
+  const sheetH = compact ? LAYOUT.city : LAYOUT.sheetHeight;
   const art = useMemo(() => generateCityIn(1000, 1000, seedFromId(gameId), 17), [gameId]);
   const mapArt = cityMapFor(seedFromId(gameId));
   const tokenIds = policeTokens.map(t => t.citizenId);
@@ -108,14 +152,23 @@ export function GameSheet({
 
   const cells: Array<{ x: number; y: number }> = [];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) cells.push({ x, y });
+  const isAvailable = (x: number, y: number) => availableDistricts.some(d => d.x === x && d.y === y);
+  const canFocus = (x: number, y: number) => !!onDistrictClick && (browseDistricts || isAvailable(x, y));
+  const start = selectedDistrict ?? detective ?? { x: 0, y: 0 };
+
+  // с клавиатуры карта начинается с выбранного района, а без него — с машины
+  const entry = cells.find(c => canFocus(c.x, c.y) && c.x === start.x && c.y === start.y)
+    ?? cells.find(c => canFocus(c.x, c.y));
 
   return (
+    <div style={{ width: sheetW * mapScale, height: sheetH * mapScale, flexShrink: 0 }}>
     <div
       style={{
         position: 'relative',
-        width: LAYOUT.sheet,
-        height: LAYOUT.sheetHeight,
-        flexShrink: 0,
+        width: sheetW,
+        height: sheetH,
+        transform: mapScale === 1 ? undefined : `scale(${mapScale})`,
+        transformOrigin: '0 0',
         background: P.paper,
         borderRadius: 2,
         boxShadow: SHADOW.sheet,
@@ -304,6 +357,9 @@ export function GameSheet({
 
         {/* слой 3: интерактив */}
         <div
+          role="group"
+          aria-label="Карта города, 16 районов. Между районами — стрелки"
+          onKeyDown={moveDistrictFocus}
           style={{
             position: 'absolute',
             inset: 0,
@@ -328,7 +384,9 @@ export function GameSheet({
                 return v ? crimePhoto(victims, v) : undefined;
               })()}
               selected={selectedDistrict?.x === x && selectedDistrict?.y === y}
-              available={availableDistricts.some(d => d.x === x && d.y === y)}
+              available={isAvailable(x, y)}
+              focusable={canFocus(x, y)}
+              tabStop={entry?.x === x && entry?.y === y}
               policeTokenIds={tokenIds}
               selectableCitizenIds={selectableCitizenIds}
               pendingCitizenIds={pendingCitizenIds}
@@ -344,10 +402,15 @@ export function GameSheet({
         </div>
 
         {/* фишка детектива едет над сеткой районов */}
-        <DetectiveCar district={detective} withCrime={carOnCrime} />
+        <DetectiveCar
+          district={detective}
+          withCrime={carOnCrime}
+          withBuilding={buildings.some(b => b.districtX === detective?.x && b.districtY === detective?.y)}
+        />
       </div>
 
       {/* ---- ПОЛОСА НОМЕРОВ РЯДОВ ---- */}
+      {!compact && (
       <div
         style={{
           position: 'absolute',
@@ -385,8 +448,10 @@ export function GameSheet({
           </div>
         ))}
       </div>
+      )}
 
       {/* ---- ПЯТЫЙ РЯД ---- */}
+      {!compact && (
       <div
         style={{
           position: 'absolute',
@@ -400,19 +465,20 @@ export function GameSheet({
         }}
       >
         {/* трек мест преступлений */}
-        <div style={{ flex: 1, minWidth: 0, padding: '9px 11px', boxSizing: 'border-box' }}>
+        <div style={{ flex: 1, minWidth: 0, padding: '5px 9px', boxSizing: 'border-box' }}>
           <div
             style={{
               fontFamily: FONT.mono,
-              fontSize: 8.5,
-              letterSpacing: '0.24em',
+              fontSize: 11,
+              letterSpacing: '0.06em',
+              lineHeight: '14px',
               color: 'oklch(0.42 0.03 50)',
-              marginBottom: 7
+              marginBottom: 3
             }}
           >
             МЕСТА ПРЕСТУПЛЕНИЙ · ПЯТОЕ ЗАКРЫВАЕТ ДЕЛО
           </div>
-          <div style={{ display: 'flex', gap: 7, position: 'relative' }}>
+          <div style={{ display: 'flex', gap: 6, position: 'relative' }}>
             {/* карточки жертв приколоты к листу красными кнопками */}
             {PROPS.pushpin &&
               victims.slice(0, KILLS_TO_WIN).map((v, i) => (
@@ -427,7 +493,7 @@ export function GameSheet({
                     zIndex: 2,
                     // в левом углу: по центру карточки подпись «НОЧЬ N»
                     top: -6,
-                    left: i * (72 + 7) + 1,
+                    left: i * (VICTIM_W + 6) + 1,
                     width: 15,
                     height: 'auto',
                     transform: `rotate(${i % 2 === 0 ? -6 : 8}deg)`,
@@ -443,9 +509,14 @@ export function GameSheet({
               return (
                 <div
                   key={i}
+                  title={
+                    citizen
+                      ? `${citizen.job}, ${GROUP_LABELS[citizen.group]} · ночь ${victim!.turnNumber}`
+                      : undefined
+                  }
                   style={{
-                    width: 72,
-                    height: 76,
+                    width: VICTIM_W,
+                    height: 86,
                     borderRadius: 1,
                     border: citizen
                       ? '1px solid oklch(0.45 0.1 27)'
@@ -464,7 +535,9 @@ export function GameSheet({
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 2,
+                    gap: 1,
+                    paddingTop: citizen ? 5 : 0,
+                    boxSizing: 'border-box',
                     position: 'relative',
                     overflow: 'hidden'
                   }}
@@ -484,8 +557,9 @@ export function GameSheet({
                   <span
                     style={{
                       fontFamily: FONT.mono,
-                      fontSize: 8,
-                      letterSpacing: '0.12em',
+                      fontSize: 11,
+                      lineHeight: 1.2,
+                      letterSpacing: '0.04em',
                       color: citizen || last ? 'oklch(0.45 0.1 30)' : 'oklch(0.55 0.03 55)'
                     }}
                   >
@@ -495,11 +569,11 @@ export function GameSheet({
                     <>
                       <span
                         style={{
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: 600,
                           color: 'oklch(0.3 0.04 40)',
                           textAlign: 'center',
-                          lineHeight: 1.15,
+                          lineHeight: 1.1,
                           padding: '0 3px'
                         }}
                       >
@@ -508,9 +582,8 @@ export function GameSheet({
                       <span
                         style={{
                           fontFamily: FONT.mono,
-                          fontSize: 8.5,
+                          fontSize: 11,
                           fontWeight: 600,
-                          letterSpacing: '0.04em',
                           color: 'oklch(0.34 0.03 45)',
                           textAlign: 'center',
                           lineHeight: 1.2
@@ -521,22 +594,26 @@ export function GameSheet({
                       <span
                         style={{
                           fontFamily: FONT.mono,
-                          fontSize: 8,
-                          color: 'oklch(0.45 0.03 45)',
+                          fontSize: 11,
+                          letterSpacing: '-0.03em',
+                          color: 'oklch(0.4 0.03 45)',
                           textAlign: 'center',
+                          whiteSpace: 'nowrap',
                           lineHeight: 1.2
                         }}
                       >
-                        {citizen.sex === 'male' ? 'М' : 'Ж'} · {citizen.age} · {citizen.size} ·{' '}
+                        {citizen.sex === 'male' ? '♂' : '♀'}{citizen.age} {citizen.size}{' '}
                         {HEIGHT_SHORT[citizen.height]}
                       </span>
                       {/* был ли запуган — прямая улика против мотива «садист» */}
                       <span
                         style={{
                           fontFamily: FONT.mono,
-                          fontSize: 8,
-                          letterSpacing: '0.08em',
-                          padding: '1px 5px',
+                          fontSize: 10.5,
+                          letterSpacing: '-0.02em',
+                          lineHeight: 1.15,
+                          whiteSpace: 'nowrap',
+                          padding: '0 3px',
                           borderRadius: 2,
                           background: victim!.wasScared
                             ? 'oklch(0.62 0.13 300 / .3)'
@@ -549,7 +626,7 @@ export function GameSheet({
                             : 'oklch(0.5 0.02 55)'
                         }}
                       >
-                        {victim!.wasScared ? 'ЗАПУГАН' : 'НЕ ЗАПУГАН'}
+                        {victim!.wasScared ? 'ЗАПУГАН' : 'БЕЗ ИСПУГА'}
                       </span>
                     </>
                   )}
@@ -562,31 +639,32 @@ export function GameSheet({
         {/* порядок хода */}
         <div
           style={{
-            width: 250,
+            width: 238,
             flexShrink: 0,
             borderLeft: '1px dashed oklch(0.45 0.03 55 / .6)',
-            padding: '9px 11px',
+            padding: '5px 9px',
             boxSizing: 'border-box'
           }}
         >
           <div
             style={{
               fontFamily: FONT.mono,
-              fontSize: 8.5,
-              letterSpacing: '0.24em',
+              fontSize: 11,
+              letterSpacing: '0.06em',
+              lineHeight: '14px',
               color: 'oklch(0.42 0.03 50)',
-              marginBottom: 7
+              marginBottom: 4
             }}
           >
             ПОРЯДОК ХОДА
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {PHASE_RULES.map(pr => (
               <div key={pr.n} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                 <span
                   style={{
-                    width: 15,
-                    height: 15,
+                    width: 17,
+                    height: 17,
                     borderRadius: 9999,
                     border: `1.5px solid ${pr.bd}`,
                     background: pr.bg,
@@ -594,7 +672,7 @@ export function GameSheet({
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontFamily: FONT.mono,
-                    fontSize: 8,
+                    fontSize: 11,
                     fontWeight: 600,
                     color: pr.numFg,
                     flexShrink: 0
@@ -602,7 +680,7 @@ export function GameSheet({
                 >
                   {pr.n}
                 </span>
-                <span style={{ fontSize: 10.5, lineHeight: 1.3, color: 'oklch(0.32 0.02 55)' }}>
+                <span style={{ fontSize: 12, lineHeight: 1.3, whiteSpace: 'nowrap', color: 'oklch(0.32 0.02 55)' }}>
                   {pr.text}
                 </span>
               </div>
@@ -610,6 +688,8 @@ export function GameSheet({
           </div>
         </div>
       </div>
+      )}
+    </div>
     </div>
   );
 }

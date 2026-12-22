@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import type { GameLogEntry, GamePhase, PlayerRole } from '@citykiller/shared';
 import { useTypewriter } from '@/hooks/useTypewriter';
-import { FONT, P } from '@/design/tokens';
+import { FONT, LAYOUT, P } from '@/design/tokens';
 import { Panel } from './Panel';
 import { UNKNOWN_PORTRAIT } from '@/design/portraits';
+import { activeRole, statusFor } from '@/lib/phases';
 
-interface LeftColumnProps {
+export interface LeftColumnProps {
   role: PlayerRole;
   phase: GamePhase;
   turnNumber: number;
@@ -16,6 +17,8 @@ interface LeftColumnProps {
   movesLeft: number | null;
   abilitiesLeft: number | null;
   log: GameLogEntry[];
+  /** На телефоне колонка становится вкладкой: ширина по экрану, прокрутка общая */
+  fluid?: boolean;
 }
 
 const ROLE_LOOK = {
@@ -36,29 +39,6 @@ const ROLE_LOOK = {
     tagFg: 'oklch(0.85 0.1 30)'
   }
 } as const;
-
-/** Чей ход сейчас по фазе */
-function activeRole(phase: GamePhase): PlayerRole | null {
-  if (phase === 'night') return 'killer';
-  if (phase === 'setup' || phase === 'relocation' || phase === 'day' || phase === 'accusation') {
-    return 'detective';
-  }
-  return null;
-}
-
-function statusFor(phase: GamePhase, role: PlayerRole, turn: number): string {
-  const active = activeRole(phase);
-  if (phase === 'finished') return 'ДЕЛО ЗАКРЫТО';
-  if (phase === 'city') return 'ФАЗА ГОРОДА';
-  if (active === role) {
-    if (phase === 'night') return `ВАШ ХОД · НОЧЬ ${turn}`;
-    if (phase === 'day') return `ВАШ ХОД · ДЕНЬ ${turn}`;
-    if (phase === 'setup') return 'ВАШ ХОД · РАССТАНОВКА';
-    if (phase === 'relocation') return 'ВАШ ХОД · РАССЕЛЕНИЕ';
-    if (phase === 'accusation') return 'ВАШ ХОД · ОБВИНЕНИЕ';
-  }
-  return role === 'killer' ? 'ЖДЁТ НОЧИ' : 'ЖДЁТ ДНЯ';
-}
 
 function logAccent(entry: GameLogEntry): { accent: string; bg: string; fg: string } {
   const msg = entry.message.toLowerCase();
@@ -87,7 +67,8 @@ export function LeftColumn({
   opponentConnected,
   movesLeft,
   abilitiesLeft,
-  log
+  log,
+  fluid = false
 }: LeftColumnProps) {
   const opponentRole: PlayerRole = role === 'detective' ? 'killer' : 'detective';
   const active = activeRole(phase);
@@ -105,7 +86,7 @@ export function LeftColumn({
   return (
     <div
       style={{
-        width: 340,
+        width: fluid ? '100%' : LAYOUT.leftCol,
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
@@ -186,8 +167,8 @@ export function LeftColumn({
                   <span
                     style={{
                       fontFamily: FONT.mono,
-                      fontSize: 9,
-                      letterSpacing: '0.12em',
+                      fontSize: 11,
+                      letterSpacing: 0,
                       padding: '2px 5px',
                       borderRadius: 2,
                       background: look.tagBg,
@@ -200,13 +181,13 @@ export function LeftColumn({
                 <div
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 10,
-                    letterSpacing: '0.1em',
+                    fontSize: 11,
+                    letterSpacing: '0.04em',
                     color: isActive ? P.gold : 'oklch(0.55 0.014 80)',
                     marginTop: 3
                   }}
                 >
-                  {statusFor(phase, r.role, turnNumber)}
+                  {statusFor(phase, r.role, turnNumber, r.you)}
                 </div>
               </div>
               <span
@@ -235,8 +216,8 @@ export function LeftColumn({
                 <span
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 10,
-                    letterSpacing: '0.16em',
+                    fontSize: 11,
+                    letterSpacing: '0.09em',
                     color: 'oklch(0.66 0.014 80)'
                   }}
                 >
@@ -265,12 +246,12 @@ export function LeftColumn({
       <Panel
         title="ТЕЛЕТАЙП · ПОЛИЦЕЙСКАЯ СВОДКА"
         aside={
-          <span style={{ fontFamily: FONT.mono, fontSize: 10, color: 'oklch(0.5 0.014 80)' }}>
+          <span style={{ fontFamily: FONT.mono, fontSize: 11, color: 'oklch(0.5 0.014 80)' }}>
             {log.length}
           </span>
         }
-        style={{ flex: 1, minHeight: 0 }}
-        bodyStyle={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }}
+        style={fluid ? undefined : { flex: 1, minHeight: 0 }}
+        bodyStyle={fluid ? { padding: '4px 0' } : { flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }}
       >
         {entries.map(entry => {
           const look = logAccent(entry);
@@ -290,7 +271,7 @@ export function LeftColumn({
               <span
                 style={{
                   fontFamily: FONT.mono,
-                  fontSize: 10,
+                  fontSize: 11,
                   color: 'oklch(0.52 0.014 80)',
                   flexShrink: 0,
                   paddingTop: 1.5
@@ -317,8 +298,8 @@ export function LeftColumn({
           style={{
             padding: '9px 13px 12px 36px',
             fontFamily: FONT.mono,
-            fontSize: 10,
-            letterSpacing: '0.18em',
+            fontSize: 11,
+            letterSpacing: '0.11em',
             color: 'oklch(0.42 0.014 80)'
           }}
         >

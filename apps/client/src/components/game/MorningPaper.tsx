@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Citizen, GameView, Victim } from '@citykiller/shared';
-import { KILLS_TO_WIN } from '@citykiller/shared';
+import { DISTRICT_NAMES, KILLS_TO_WIN } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
-import { districtTitle } from '@/design/city';
 import { GROUP_LABELS, districtName } from '@/lib/labels';
 import { play } from '@/lib/sound';
+import { useStage } from '@/hooks/useStage';
 import { Portrait } from './Portrait';
 import { TEX } from '@/design/textures';
 import { crimePhotoByIndex } from '@/design/crime';
@@ -17,16 +17,6 @@ const AUTO_CLOSE_MS = 9000;
 
 const KILL_ORDINAL = ['ПЕРВОЕ', 'ВТОРОЕ', 'ТРЕТЬЕ', 'ЧЕТВЁРТОЕ', 'ПЯТОЕ'];
 const VICTIM_ORDINAL = ['первая', 'вторая', 'третья', 'четвёртая', 'пятая'];
-const COMMON_NOUNS = new Set(['квартал', 'ряд', 'сад', 'город', 'коса', 'вокзал', 'карьер']);
-
-/** «ЛАТИНСКИЙ КВАРТАЛ» → «Латинский квартал», «ПЛОЩАДЬ СЕНАТА» → «Площадь Сената» */
-function properDistrict(x: number, y: number): string {
-  return districtTitle(x, y)
-    .toLowerCase()
-    .split(' ')
-    .map((w, i) => (i > 0 && COMMON_NOUNS.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
-    .join(' ');
-}
 
 function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -100,11 +90,13 @@ export function MorningPaper({ view }: { view: GameView }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edition, closing]);
 
+  const { compact, portrait, width } = useStage();
   if (!edition || view.phase === 'finished') return null;
+  const narrow = compact && portrait;
 
   const { victim, citizen, index } = edition;
   const female = citizen.sex === 'female';
-  const place = properDistrict(victim.districtX, victim.districtY);
+  const place = DISTRICT_NAMES[victim.districtY][victim.districtX];
   const isKiller = view.role === 'killer';
   const photo = crimePhotoByIndex(index) ?? null;
   const left = KILLS_TO_WIN - (index + 1);
@@ -128,8 +120,8 @@ export function MorningPaper({ view }: { view: GameView }) {
       <article
         style={{
           position: 'relative',
-          width: 640,
-          padding: '20px 26px 18px',
+          width: compact ? Math.min(640, width - 28) : 640,
+          padding: compact ? '12px 16px 11px' : '20px 26px 18px',
           color: 'oklch(0.22 0.01 60)',
           background: NEWSPRINT
             ? `url(${NEWSPRINT}) center / 512px repeat, oklch(0.9 0.015 90)`
@@ -159,8 +151,8 @@ export function MorningPaper({ view }: { view: GameView }) {
               display: 'flex',
               justifyContent: 'space-between',
               fontFamily: FONT.mono,
-              fontSize: 9.5,
-              letterSpacing: '0.18em',
+              fontSize: 11,
+              letterSpacing: '0.07em',
               color: 'oklch(0.35 0.01 60)'
             }}
           >
@@ -172,7 +164,7 @@ export function MorningPaper({ view }: { view: GameView }) {
             style={{
               margin: '6px 0 4px',
               fontFamily: FONT.display,
-              fontSize: 46,
+              fontSize: narrow ? 27 : compact ? 32 : 46,
               fontWeight: 800,
               letterSpacing: '0.04em',
               lineHeight: 1,
@@ -185,7 +177,7 @@ export function MorningPaper({ view }: { view: GameView }) {
         </header>
 
         {/* заголовок */}
-        <div style={{ position: 'relative', textAlign: 'center', margin: '12px 0 10px' }}>
+        <div style={{ position: 'relative', textAlign: 'center', margin: compact ? '8px 0 7px' : '12px 0 10px' }}>
           <div
             style={{
               fontFamily: FONT.mono,
@@ -200,7 +192,7 @@ export function MorningPaper({ view }: { view: GameView }) {
             style={{
               margin: '4px 0 0',
               fontFamily: FONT.display,
-              fontSize: 54,
+              fontSize: compact ? 34 : 54,
               fontWeight: 800,
               lineHeight: 0.95,
               textTransform: 'uppercase'
@@ -244,12 +236,19 @@ export function MorningPaper({ view }: { view: GameView }) {
         <div style={{ borderTop: '1px solid currentColor', marginBottom: 12 }} />
 
         {/* фото и колонки */}
-        <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '300px 1fr', gap: 18 }}>
+        <div
+          style={{
+            position: 'relative',
+            display: 'grid',
+            gridTemplateColumns: narrow ? '1fr' : compact ? '220px 1fr' : '300px 1fr',
+            gap: compact ? 12 : 18
+          }}
+        >
           <figure style={{ margin: 0 }}>
             <div
               style={{
                 position: 'relative',
-                height: 200,
+                height: compact ? 130 : 200,
                 overflow: 'hidden',
                 background: 'oklch(0.2 0.01 60)',
                 filter: 'grayscale(1) contrast(1.15)'
@@ -279,8 +278,8 @@ export function MorningPaper({ view }: { view: GameView }) {
               style={{
                 marginTop: 5,
                 fontFamily: FONT.mono,
-                fontSize: 9.5,
-                letterSpacing: '0.08em',
+                fontSize: 11,
+                letterSpacing: 0,
                 color: 'oklch(0.35 0.01 60)'
               }}
             >
@@ -290,11 +289,11 @@ export function MorningPaper({ view }: { view: GameView }) {
 
           <div
             style={{
-              columnCount: 2,
+              columnCount: compact ? 1 : 2,
               columnGap: 14,
               columnRule: '1px solid oklch(0.4 0.01 60 / .5)',
               fontFamily: "Georgia, 'Times New Roman', serif",
-              fontSize: 12.5,
+              fontSize: 13,
               lineHeight: 1.42,
               textAlign: 'left',
               hyphens: 'auto'
@@ -314,10 +313,12 @@ export function MorningPaper({ view }: { view: GameView }) {
                 ? `Если до пятой жертвы убийцу не найдут, дело закроют за недостатком улик.`
                 : 'Комиссар требует назвать имя убийцы немедленно.'}
             </p>
-            <p style={{ margin: '6px 0 0' }}>
-              Полиция просит горожан не покидать свои кварталы после заката и сообщать обо всём
-              подозрительном дежурному.
-            </p>
+            {!compact && (
+              <p style={{ margin: '6px 0 0' }}>
+                Полиция просит горожан не покидать свои кварталы после заката и сообщать обо всём
+                подозрительном дежурному.
+              </p>
+            )}
           </div>
         </div>
 
@@ -330,13 +331,15 @@ export function MorningPaper({ view }: { view: GameView }) {
             display: 'flex',
             justifyContent: 'space-between',
             fontFamily: FONT.mono,
-            fontSize: 9.5,
-            letterSpacing: '0.16em',
+            fontSize: 11,
+            letterSpacing: '0.06em',
             color: 'oklch(0.38 0.01 60)'
           }}
         >
-          <span>{isKiller ? 'ВАША РАБОТА НА ПЕРВОЙ ПОЛОСЕ' : 'ДЕЛО ВЕДЁТ ДЕТЕКТИВ ГОРОДСКОЙ ПОЛИЦИИ'}</span>
-          <span>КЛИК ИЛИ ESC — ОТЛОЖИТЬ</span>
+          {!narrow && (
+            <span>{isKiller ? 'ВАША РАБОТА НА ПЕРВОЙ ПОЛОСЕ' : 'ДЕЛО ВЕДЁТ ДЕТЕКТИВ ГОРОДСКОЙ ПОЛИЦИИ'}</span>
+          )}
+          <span>{compact ? 'НАЖМИТЕ, ЧТОБЫ УБРАТЬ' : 'КЛИК ИЛИ ESC — ОТЛОЖИТЬ'}</span>
         </div>
       </article>
     </div>

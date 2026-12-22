@@ -9,7 +9,8 @@ import {
   chooseVictim,
   decideAnswer,
   decideCityMove,
-  decideNight
+  decideNight,
+  selfSuspicion
 } from './killer';
 
 function gameAtNight(id: string): GameState {
@@ -99,26 +100,33 @@ describe('бот-убийца: ложь «в образ»', () => {
   };
 
   it('ответы про себя не противоречат друг другу', () => {
-    // главный признак силы: по трёхзначным характеристикам нельзя ответить «да» дважды
+    // расспрашиваем самого убийцу подряд обо всех значениях признака: портрет, в
+    // котором не остаётся ни одного возможного значения, сразу выдал бы лжеца
     for (let i = 0; i < 20; i++) {
-      const state = gameAtNight('bot-persona-' + i);
-      const killer = state.citizens.find(c => c.id === state.killer.citizenId)!;
-
       for (const attribute of ['age', 'size', 'height'] as const) {
-        const yes = VALUES[attribute].filter(value => {
+        let state = gameAtNight('bot-persona-' + i);
+        const killer = state.citizens.find(c => c.id === state.killer.citizenId)!;
+        let possible: unknown[] = [...VALUES[attribute]];
+
+        for (const value of VALUES[attribute]) {
           const q = {
-            id: 'q',
-            citizenId: state.killer.citizenId,
+            id: `q-${value}`,
+            citizenId: killer.id,
             attribute,
             value,
             viaDiner: false,
             truth: killer[attribute] === value,
             mustBeHonest: false
           };
-          return decideAnswer(state, q);
-        });
-        // ровно одно значение признака подтверждается — это и есть связная легенда
-        expect(yes).toHaveLength(1);
+          const answer = decideAnswer(state, q);
+          possible = possible.filter(v => (v === value) === answer);
+          const { id, citizenId, viaDiner } = q;
+          state = {
+            ...state,
+            answers: [...state.answers, { id, citizenId, attribute, value, answer, viaDiner, turnNumber: 1 }]
+          };
+        }
+        expect(possible).toHaveLength(1);
       }
     }
   });
@@ -174,15 +182,35 @@ describe('бот-убийца: ответы на допрос', () => {
     expect(decideAnswer(state, q)).toBe(true);
   });
 
-  it('за себя отвечает по легенде, а не по своим настоящим признакам', () => {
+  it('за себя выбирает ответ, который меньше выдаёт его детективу', () => {
     for (let i = 0; i < 15; i++) {
       const state = gameAtNight('bot-lie-' + i);
-      const decoy = chooseDecoy(state);
-      if (!decoy) continue;
       const killer = state.citizens.find(c => c.id === state.killer.citizenId)!;
-      const q = questionFor(state, state.killer.citizenId, false, killer.sex === 'male');
-      expect(decideAnswer(state, q)).toBe(decoy.sex === 'male');
+      const q = questionFor(state, killer.id, false, killer.sex === 'male');
+      const suspicionAfter = (answer: boolean) =>
+        selfSuspicion({
+          ...state,
+          answers: [
+            { id: 'q1', citizenId: killer.id, attribute: 'sex', value: 'male', answer, viaDiner: false, turnNumber: 1 }
+          ]
+        });
+      const chosen = decideAnswer(state, q);
+      expect(suspicionAfter(chosen)).toBeLessThanOrEqual(suspicionAfter(!chosen) + 1e-6);
     }
+  });
+
+  it('по прямому ответу убийцы о себе правду не угадать', () => {
+    // если бы он всегда говорил правду или всегда лгал, хватило бы одного вопроса
+    let truthful = 0;
+    const games = 60;
+    for (let i = 0; i < games; i++) {
+      const state = gameAtNight('bot-mixed-' + i);
+      const killer = state.citizens.find(c => c.id === state.killer.citizenId)!;
+      const q = questionFor(state, killer.id, false, killer.sex === 'male');
+      if (decideAnswer(state, q) === q.truth) truthful++;
+    }
+    expect(truthful / games).toBeGreaterThan(0.2);
+    expect(truthful / games).toBeLessThan(0.8);
   });
 });
 

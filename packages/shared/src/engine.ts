@@ -11,7 +11,9 @@ import {
   nextSubPosition
 } from './board';
 import { getMotive } from './motives';
+import { districtLabel } from './data/districts';
 import { GROUP_TITLES } from './data/groups';
+import { questionText } from './data/questions';
 import {
   AccuseCommand,
   AnswerCommand,
@@ -142,7 +144,7 @@ function applyPlaceCar(state: GameState, cmd: PlaceCarCommand): ApplyResult {
   if (!isInsideBoard(cmd.x, cmd.y)) return fail('Район вне карты');
   state.detective = { x: cmd.x, y: cmd.y };
   state.phase = 'night';
-  log(state, 'detective', `Детектив поставил машину в район (${cmd.x},${cmd.y}). Наступает ночь.`);
+  log(state, 'detective', `Детектив поставил машину: ${districtLabel(cmd.x, cmd.y)}. Наступает ночь.`);
   return { ok: true, state };
 }
 
@@ -239,7 +241,7 @@ function applyNight(state: GameState, cmd: NightCommand): ApplyResult {
   log(
     state,
     'killer',
-    `Ночь ${state.turnNumber}: убит ${citizenName(state, cmd.killId)} в районе (${victimPos.districtX},${victimPos.districtY}). Всего убийств: ${state.killsCount}.`
+    `Ночь ${state.turnNumber}: убит житель ${citizenName(state, cmd.killId)}, ${districtLabel(victimPos.districtX, victimPos.districtY)}. Всего убийств: ${state.killsCount}.`
   );
 
   if (state.killsCount >= KILLS_TO_WIN) {
@@ -323,7 +325,7 @@ function applyMove(state: GameState, cmd: MoveCommand): ApplyResult {
   }
   state.detective = { x: cmd.x, y: cmd.y };
   state.turn.movesLeft -= 1;
-  log(state, 'detective', `Машина переехала в район (${cmd.x},${cmd.y}).`);
+  log(state, 'detective', `Машина переехала: ${districtLabel(cmd.x, cmd.y)}.`);
   return { ok: true, state };
 }
 
@@ -354,7 +356,7 @@ function createQuestion(
     mustBeHonest
   };
   state.turn.abilitiesLeft -= 1;
-  log(state, 'detective', `Детектив спрашивает жителя ${citizen.job}.`);
+  log(state, 'detective', `Детектив спрашивает жителя ${citizen.job}: «${questionText(attribute, value)}»`);
   return { ok: true, state };
 }
 
@@ -427,6 +429,9 @@ function applyUseBuilding(state: GameState, cmd: UseBuildingCommand): ApplyResul
     case 'fire': {
       const { group, moves } = cmd.payload;
       const groupMembers = state.citizens.filter(c => c.group === group).map(c => c.id);
+      if (new Set(moves.map(m => m.citizenId)).size !== moves.length) {
+        return fail('Каждого жителя можно переместить только один раз');
+      }
       for (const move of moves) {
         if (!groupMembers.includes(move.citizenId)) {
           return fail('Двигать можно только жителей выбранной группы');
@@ -752,6 +757,9 @@ function checkPermission(state: GameState, role: PlayerRole, cmd: GameCommand): 
       const expectedRole: PlayerRole = state.city.stage === 'killer' ? 'killer' : 'detective';
       return role === expectedRole ? null : 'Сейчас ходит другая сторона';
     }
+    default:
+      // по типам сюда не попасть, но команда приходит по сети
+      return 'Неизвестная команда';
   }
 }
 
