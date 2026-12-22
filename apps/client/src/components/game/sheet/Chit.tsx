@@ -1,19 +1,24 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
 import type { Citizen } from '@citykiller/shared';
 import { FONT, P, SHADOW } from '@/design/tokens';
 import { GROUP_CHIT, groupFill, groupRing, monogram } from '@/design/city';
-import { HEIGHT_SHORT } from '@/lib/labels';
+import { GROUP_LABELS, HEIGHT_SHORT } from '@/lib/labels';
+import { useStage } from '@/hooks/useStage';
 import { portraitUrl } from '@/design/portraits';
 import { play } from '@/lib/sound';
-import { CitizenHoverCard } from '../CitizenIntel';
+import { CitizenHoverCard, HEIGHT_LABEL, SEX_LABEL, SIZE_LABEL } from '../CitizenIntel';
 
 /** Ночные метки убийцы: жертва, испуг, собственная личность */
 export type ChitMarker = 'victim' | 'scare' | 'self';
 
 interface ChitProps {
   citizen: Citizen;
-  /** Один житель в районе — жетон крупнее (52 px), два-три — по 46 px */
-  big: boolean;
+  /** Сейчас выбирают жителя, но не этого — он отступает на второй план */
+  dimmed: boolean;
+  /** Подпись ночной метки сверху: в нижнем ряду компактной карты снизу её обрежет край */
+  labelTop?: boolean;
+  /** Диаметр: зависит от того, сколько жителей в районе */
+  size: number;
   scared: boolean;
   token: boolean;
   selectable: boolean;
@@ -61,10 +66,12 @@ const MARKERS: Record<
  */
 export function Chit({
   citizen,
-  big,
+  size,
   scared,
   token,
   selectable,
+  dimmed,
+  labelTop = false,
   pending = false,
   marker = null,
   reveal = false,
@@ -72,6 +79,7 @@ export function Chit({
   onClick,
   onInspect
 }: ChitProps) {
+  const { compact } = useStage();
   const [hover, setHover] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   // стабильный ref-колбэк: инлайновый пересоздавался на каждой отрисовке, и карточка
@@ -83,14 +91,39 @@ export function Chit({
     registerRef.current?.(el);
   }, []);
   const photo = portraitUrl(citizen.id);
-  // Крупнее прежнего (52/46): на маленьком жетоне подпись группы была нечитаемой
-  const size = big ? 58 : 52;
+  const active = (selectable && !!onClick) || !!onInspect;
+  // подпись под жетоном: трём соседям тесно, там буквы мельче
+  const captionSize = compact ? (size > 60 ? 15 : 12.5) : 11;
+  const about = [
+    citizen.job,
+    GROUP_LABELS[citizen.group],
+    `${SEX_LABEL[citizen.sex]} пол`,
+    `${citizen.age} лет`,
+    `телосложение ${SIZE_LABEL[citizen.size]}`,
+    `рост ${HEIGHT_LABEL[citizen.height]}`,
+    scared && 'запуган',
+    token && 'жетон слежки',
+    marker === 'self' && 'это вы'
+  ].filter(Boolean);
   const ring = groupRing(citizen.group);
   const m = marker ? MARKERS[marker] : null;
 
   return (
     <div
       ref={setNode}
+      role={active ? 'button' : 'img'}
+      aria-label={about.join(', ')}
+      aria-pressed={selectable ? pending || marker === 'victim' || marker === 'scare' : undefined}
+      // в обход Tab попадают только те, кого сейчас можно выбрать: досье открывается из папки района
+      tabIndex={selectable && onClick ? 0 : -1}
+      onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape') setHover(false);
+        if (!active || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        e.currentTarget.click();
+      }}
+      onFocus={e => e.currentTarget.matches(':focus-visible') && setHover(true)}
+      onBlur={() => setHover(false)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={
@@ -120,8 +153,10 @@ export function Chit({
         alignItems: 'center',
         justifyContent: 'center',
         cursor: selectable || onInspect ? 'pointer' : 'default',
+        pointerEvents: 'auto',
         flexShrink: 0,
-        transition: 'transform .18s ease',
+        opacity: dimmed ? 0.5 : 1,
+        transition: 'transform .18s ease, opacity .18s ease',
         // жетон чуть приподнимается под рукой — как картонка на столе
         transform: pending ? 'translateY(-3px)' : hover ? 'translateY(-2px)' : 'none',
         overflow: 'visible'
@@ -132,7 +167,7 @@ export function Chit({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: big ? 13 : 12,
+              fontSize: compact ? (size > 60 ? 21 : 16) : 14,
               fontWeight: 700,
               lineHeight: 1,
               color: P.paperInk,
@@ -145,7 +180,7 @@ export function Chit({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 9.5,
+              fontSize: compact ? (size > 60 ? 16 : 13) : 11.5,
               fontWeight: 600,
               lineHeight: 1,
               color: 'oklch(0.3 0.03 60)',
@@ -178,15 +213,18 @@ export function Chit({
               position: 'absolute',
               left: '50%',
               bottom: -8,
+              // подпись читается и поверх штриховки испуга
+              zIndex: 1,
               transform: 'translateX(-50%)',
-              padding: '1px 4px',
+              padding: '0 3px',
               borderRadius: 2,
               background: P.paper,
               border: `1px solid ${ring}`,
               fontFamily: FONT.mono,
-              fontSize: 8.5,
+              fontSize: captionSize,
               fontWeight: 600,
-              lineHeight: 1.2,
+              letterSpacing: '-0.02em',
+              lineHeight: 1.15,
               color: 'oklch(0.32 0.03 60)',
               whiteSpace: 'nowrap'
             }}
@@ -199,7 +237,7 @@ export function Chit({
           <span
             style={{
               fontFamily: FONT.display,
-              fontSize: big ? 24 : 21,
+              fontSize: Math.round(size * 0.41),
               fontWeight: 800,
               lineHeight: 0.85,
               color: P.paperInk
@@ -210,9 +248,9 @@ export function Chit({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 9,
+              fontSize: compact ? captionSize : 9.5,
               fontWeight: 600,
-              letterSpacing: '0.02em',
+              letterSpacing: 0,
               color: 'oklch(0.32 0.03 60)',
               marginTop: 2,
               maxWidth: size - 8,
@@ -226,7 +264,7 @@ export function Chit({
         </>
       )}
 
-      {/* Испуг: штриховка поверх жетона */}
+      {/* Испуг: фиолетовая штриховка поверх жетона — его сейчас бесполезно спрашивать */}
       {scared && (
         <span
           style={{
@@ -237,7 +275,7 @@ export function Chit({
             bottom: -2,
             borderRadius: 9999,
             background:
-              'repeating-linear-gradient(135deg, oklch(0.58 0.16 27 / .32) 0 2px, transparent 2px 5px)',
+              'repeating-linear-gradient(135deg, oklch(0.36 0.13 300 / .68) 0 3px, oklch(0.36 0.13 300 / .18) 3px 8px)',
             pointerEvents: 'none'
           }}
         />
@@ -248,9 +286,10 @@ export function Chit({
         <span
           style={{
             position: 'absolute',
-            inset: -4,
+            inset: -6,
             borderRadius: 9999,
-            border: `2px solid ${pending ? P.gold : 'oklch(0.72 0.12 78 / .55)'}`,
+            border: `3px solid ${pending ? 'oklch(0.86 0.15 85)' : 'oklch(0.76 0.15 78)'}`,
+            boxShadow: `0 0 0 1.5px oklch(0.24 0.03 60 / .85), 0 0 ${pending ? 16 : 9}px oklch(0.8 0.15 80 / .9)`,
             pointerEvents: 'none'
           }}
         />
@@ -273,11 +312,14 @@ export function Chit({
             style={{
               position: 'absolute',
               left: '50%',
-              [m.top ? 'top' : 'bottom']: m.top ? -22 : -24,
+              [m.top || labelTop ? 'top' : 'bottom']: m.top || labelTop ? -24 : -23,
               transform: 'translateX(-50%)',
               fontFamily: FONT.mono,
-              fontSize: 8,
-              letterSpacing: '0.16em',
+              fontSize: compact ? 14 : 11,
+              fontWeight: 600,
+              letterSpacing: '0.04em',
+              lineHeight: 1.1,
+              textShadow: '0 1px 3px oklch(0.15 0.03 285 / .9)',
               color: m.labelFg,
               whiteSpace: 'nowrap',
               pointerEvents: 'none'
@@ -289,7 +331,7 @@ export function Chit({
       )}
 
       {/* Учётная карточка по наведению — в слое сцены, край карты её не режет */}
-      {hover && <CitizenHoverCard citizen={citizen} anchor={ref} scared={scared} />}
+      {hover && !compact && <CitizenHoverCard citizen={citizen} anchor={ref} scared={scared} />}
 
       {/* Жетон полиции */}
       {token && (
@@ -299,8 +341,8 @@ export function Chit({
             position: 'absolute',
             right: -5,
             top: -5,
-            width: 16,
-            height: 16,
+            width: compact ? 26 : 19,
+            height: compact ? 26 : 19,
             borderRadius: 9999,
             background: P.police,
             border: '1.5px solid oklch(0.9 0.03 250)',
@@ -308,7 +350,7 @@ export function Chit({
             alignItems: 'center',
             justifyContent: 'center',
             fontFamily: FONT.mono,
-            fontSize: 8,
+            fontSize: compact ? 15 : 11,
             fontWeight: 600,
             color: '#fff',
             boxShadow: '0 2px 3px rgba(0,0,0,.45)'

@@ -5,6 +5,7 @@ import { FONT, P } from '@/design/tokens';
 import { groupRing } from '@/design/city';
 import { GROUP_LABELS } from '@/lib/labels';
 import { GroupPin } from './GroupPin';
+import { useStage } from '@/hooks/useStage';
 import { toStagePoint } from './shell/Stage';
 import { Portrait } from './Portrait';
 
@@ -42,6 +43,8 @@ export const SEX_LABEL = { male: 'мужской', female: 'женский' } as
 export const SIZE_LABEL = { S: 'худое', M: 'среднее', L: 'крупное' } as const;
 export const HEIGHT_LABEL = { small: 'низкий', medium: 'средний', large: 'высокий' } as const;
 
+const CARD_W = 280;
+
 /**
  * Карточка жителя по наведению — бумажная учётная карточка вместо системной подсказки.
  * Рисуется в слое сцены (портал), поэтому её не обрезает край карты.
@@ -59,6 +62,7 @@ export function CitizenHoverCard({
 }) {
   const intel = useCitizenIntel()(citizen.id);
   const [pos, setPos] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const { width } = useStage();
   const host = typeof document !== 'undefined' ? document.getElementById('ck-stage') : null;
 
   useLayoutEffect(() => {
@@ -69,8 +73,9 @@ export function CitizenHoverCard({
     const bottom = toStagePoint(r.left, r.bottom);
     // наверху карты места мало — тогда карточка под жетоном
     const below = top.y < 250;
-    setPos({ x: top.x, y: below ? bottom.y + 10 : top.y - 12, below });
-  }, [anchor]);
+    const edge = CARD_W / 2 + 8;
+    setPos({ x: Math.min(Math.max(top.x, edge), width - edge), y: below ? bottom.y + 10 : top.y - 12, below });
+  }, [anchor, width]);
 
   if (!host || !pos) return null;
 
@@ -94,7 +99,7 @@ export function CitizenHoverCard({
         top: pos.y,
         transform: pos.below ? 'translateX(-50%)' : 'translate(-50%, -100%)',
         zIndex: 80,
-        width: 264,
+        width: CARD_W,
         pointerEvents: 'none',
         background: P.paper,
         color: P.paperInk,
@@ -123,8 +128,8 @@ export function CitizenHoverCard({
             style={{
               marginTop: 3,
               fontFamily: FONT.mono,
-              fontSize: 9.5,
-              letterSpacing: '0.12em',
+              fontSize: 11,
+              letterSpacing: '0.02em',
               color: groupRing(citizen.group),
               fontWeight: 600,
               display: 'flex',
@@ -148,7 +153,7 @@ export function CitizenHoverCard({
           >
             {traits.map(([k, v]) => (
               <div key={k} style={{ display: 'contents' }}>
-                <span style={{ fontFamily: FONT.mono, fontSize: 9, letterSpacing: '0.08em', color: 'oklch(0.5 0.03 60)', paddingTop: 1.5 }}>
+                <span style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: 0, color: 'oklch(0.5 0.03 60)', paddingTop: 1.5 }}>
                   {k}
                 </span>
                 <span>{v}</span>
@@ -175,8 +180,8 @@ export function CitizenHoverCard({
                   key={b.label}
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9,
-                    letterSpacing: '0.12em',
+                    fontSize: 11,
+                    letterSpacing: 0,
                     padding: '2px 6px',
                     borderRadius: 2,
                     background: TONE_COLORS[b.tone].bg,
@@ -193,7 +198,7 @@ export function CitizenHoverCard({
               key={i}
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 10.5,
+                fontSize: 11,
                 lineHeight: 1.4,
                 color: n.tone ? TONE_COLORS[n.tone].fg : 'oklch(0.35 0.03 60)'
               }}
@@ -202,7 +207,7 @@ export function CitizenHoverCard({
             </div>
           ))}
           {(intel?.notes.length ?? 0) > 4 && (
-            <div style={{ fontFamily: FONT.mono, fontSize: 9.5, color: 'oklch(0.5 0.03 60)' }}>
+            <div style={{ fontFamily: FONT.mono, fontSize: 11, color: 'oklch(0.5 0.03 60)' }}>
               …и ещё {(intel?.notes.length ?? 0) - 4} в журнале
             </div>
           )}

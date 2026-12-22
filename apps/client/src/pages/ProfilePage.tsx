@@ -104,7 +104,7 @@ function motiveTitle(id: string): string {
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ fontFamily: FONT.mono, fontSize: 10, letterSpacing: '0.22em', color: P.gold, marginBottom: 10 }}>
+    <div style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.15em', color: P.gold, marginBottom: 10 }}>
       {children}
     </div>
   );
@@ -122,7 +122,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
         background: 'oklch(0.2 0.012 55)'
       }}
     >
-      <div style={{ fontFamily: FONT.mono, fontSize: 10, letterSpacing: '0.16em', color: INK.muted }}>{label}</div>
+      <div style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.09em', color: INK.muted }}>{label}</div>
       <div
         style={{
           fontFamily: FONT.display,
@@ -180,8 +180,8 @@ function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
                   textAlign: 'left',
                   padding: '0 10px 7px 0',
                   fontFamily: FONT.mono,
-                  fontSize: 9.5,
-                  letterSpacing: '0.14em',
+                  fontSize: 11,
+                  letterSpacing: '0.04em',
                   fontWeight: 400,
                   color: INK.muted,
                   whiteSpace: 'nowrap'
@@ -215,7 +215,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 function Verdict({ ok, text }: { ok: boolean; text: string }) {
   return (
     <span style={{ color: INK.primary }}>
-      {text} <span style={{ fontFamily: FONT.mono, fontSize: 10, color: ok ? GOOD : BAD }}>{ok ? 'ВЕРНО' : 'МИМО'}</span>
+      {text} <span style={{ fontFamily: FONT.mono, fontSize: 11, color: ok ? GOOD : BAD }}>{ok ? 'ВЕРНО' : 'МИМО'}</span>
     </span>
   );
 }
@@ -282,7 +282,7 @@ export function ProfilePage() {
             />
           )}
           <div>
-            <div style={{ fontFamily: FONT.mono, fontSize: 10, letterSpacing: '0.34em', color: INK.muted }}>
+            <div style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.25em', color: INK.muted }}>
               ЛИЧНОЕ ДЕЛО
             </div>
             <h1
@@ -358,8 +358,8 @@ export function ProfilePage() {
                       background: on ? 'oklch(0.3 0.05 78)' : 'transparent',
                       color: on ? 'oklch(0.93 0.05 82)' : INK.secondary,
                       fontFamily: FONT.mono,
-                      fontSize: 10.5,
-                      letterSpacing: '0.14em',
+                      fontSize: 11,
+                      letterSpacing: '0.11em',
                       cursor: 'pointer'
                     }}
                   >
@@ -479,8 +479,8 @@ export function ProfilePage() {
                           style={{
                             marginLeft: 6,
                             fontFamily: FONT.mono,
-                            fontSize: 9,
-                            letterSpacing: '0.12em',
+                            fontSize: 11,
+                            letterSpacing: 0,
                             padding: '1px 5px',
                             borderRadius: 2,
                             border: '1px solid oklch(0.38 0.015 55)',

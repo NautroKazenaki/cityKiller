@@ -36,8 +36,8 @@ const cardStyle: React.CSSProperties = {
 
 const eyebrow: React.CSSProperties = {
   fontFamily: FONT.mono,
-  fontSize: 9.5,
-  letterSpacing: '0.22em',
+  fontSize: 11,
+  letterSpacing: '0.11em',
   color: 'oklch(0.48 0.03 60)'
 };
 
@@ -137,8 +137,8 @@ export function Dossier({ pinned, pinnedPosition, onClose, citizens, victims }: 
                 style={{
                   marginTop: 4,
                   fontFamily: FONT.mono,
-                  fontSize: 10,
-                  letterSpacing: '0.14em',
+                  fontSize: 11,
+                  letterSpacing: '0.07em',
                   fontWeight: 600,
                   color: groupRing(pinned.group)
                 }}
@@ -157,7 +157,7 @@ export function Dossier({ pinned, pinnedPosition, onClose, citizens, victims }: 
               >
                 {traits.map(([k, v]) => (
                   <div key={k} style={{ display: 'contents' }}>
-                    <span style={{ ...eyebrow, fontSize: 9, letterSpacing: '0.1em', paddingTop: 3 }}>{k}</span>
+                    <span style={{ ...eyebrow, fontSize: 11, letterSpacing: 0, paddingTop: 3 }}>{k}</span>
                     <span>{v}</span>
                   </div>
                 ))}
@@ -172,8 +172,8 @@ export function Dossier({ pinned, pinnedPosition, onClose, citizens, victims }: 
                   key={b.label}
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9.5,
-                    letterSpacing: '0.12em',
+                    fontSize: 11,
+                    letterSpacing: '0.02em',
                     padding: '3px 7px',
                     borderRadius: 2,
                     background: TONE_COLORS[b.tone].bg,
@@ -226,13 +226,13 @@ export function Dossier({ pinned, pinnedPosition, onClose, citizens, victims }: 
           borderRadius: 4,
           border: '1px dashed oklch(0.34 0.015 55)',
           fontFamily: FONT.mono,
-          fontSize: 10.5,
-          letterSpacing: '0.08em',
+          fontSize: 11,
+          letterSpacing: '0.05em',
           lineHeight: 1.55,
           color: 'oklch(0.58 0.014 80)'
         }}
       >
-        ДОСЬЕ ПУСТО. Кликните жетон жителя на карте или строку в папке района — здесь откроется
+        ДОСЬЕ ПУСТО. Нажмите на жетон жителя или строку в папке района — здесь откроется
         учётная карточка со всем, что о нём известно.
       </div>
     );
@@ -320,7 +320,7 @@ export function Dossier({ pinned, pinnedPosition, onClose, citizens, victims }: 
             </div>
           </div>
         )}
-        <div style={{ marginTop: 10, fontFamily: FONT.mono, fontSize: 9.5, letterSpacing: '0.08em', color: 'oklch(0.5 0.03 60)' }}>
+        <div style={{ marginTop: 10, fontFamily: FONT.mono, fontSize: 11, letterSpacing: 0, color: 'oklch(0.5 0.03 60)' }}>
           КЛИК ПО ЖЕТОНУ НА КАРТЕ — ДОСЬЕ ЖИТЕЛЯ
         </div>
       </div>

@@ -49,6 +49,7 @@ export function ConnectionVeil({ mode, delayMs = 450 }: { mode: 'connect' | 'los
       <div
         style={{
           width: 380,
+          maxWidth: 'calc(100% - 24px)',
           padding: '22px 24px 20px',
           background: leatherBackground(),
           border: '1px solid oklch(0.3 0.015 55)',

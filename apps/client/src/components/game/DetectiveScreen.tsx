@@ -7,20 +7,20 @@ import type {
   QuestionValue
 } from '@citykiller/shared';
 import { MAX_CITIZENS_PER_DISTRICT, getNeighbors } from '@citykiller/shared';
-import { FONT, LAYOUT, P } from '@/design/tokens';
+import { FONT, P } from '@/design/tokens';
 import { districtTitle } from '@/design/city';
 import { GROUP_LABELS, districtName } from '@/lib/labels';
 import { groupArt } from '@/design/groupArt';
 import { GroupPin } from './GroupPin';
-import { EMPTY_FILTER, deduce, type SuspectFilter } from '@/lib/deduction';
+import { answerPreview, deduce, type SuspectFilter } from '@/lib/deduction';
+import { dropNotes, loadNotes, saveNotes } from '@/lib/notes';
 import { moveTargets } from '@/lib/moves';
+import { isDialogOpen } from '@/hooks/useDialog';
 import { useRevealTraits } from '@/hooks/useRevealTraits';
+import { useStage } from '@/hooks/useStage';
 import { GameSheet } from './sheet/GameSheet';
-import { TopBar } from './shell/TopBar';
-import { RulesSheet } from '@/components/RulesSheet';
-import { LeftColumn } from './shell/LeftColumn';
+import { FEED_TAB, GameLayout } from './shell/GameLayout';
 import { CaseFolder, type CitizenState } from './shell/CaseFolder';
-import { CaseTabs } from './shell/CaseTabs';
 import { SuspectsSheet } from './shell/SuspectsSheet';
 import { Journal } from './shell/Journal';
 import { MotivesPanel } from './shell/MotivesPanel';
@@ -31,8 +31,7 @@ import { AnswerSlip } from './AnswerSlip';
 import { CitizenIntelProvider } from './CitizenIntel';
 import { Dossier } from './shell/Dossier';
 import { detectiveIntel } from '@/lib/intel';
-import { deskBackground, leatherBackground } from '@/design/textures';
-import { NightBlinds } from './shell/NightBlinds';
+import { leatherBackground } from '@/design/textures';
 
 /** Режимы выбора цели для эффектов зданий */
 type TargetMode = 'idle' | 'police' | 'hospital' | 'diner' | 'fire';
@@ -70,16 +69,19 @@ export function DetectiveScreen({
 }: DetectiveScreenProps) {
   const traits = useRevealTraits();
   const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
-  const [tab, setTab] = useState<'place' | 'journal' | 'motives'>('place');
-  const [rulesOpen, setRulesOpen] = useState(false);
-  /** Вычеркнутые мотивы — личные пометки детектива, движок о них не знает */
-  const [crossedMotives, setCrossedMotives] = useState<string[]>([]);
+  const { compact } = useStage();
+  const [chosenTab, setTab] = useState('place');
+  // окно растянули, пока была открыта телефонная «Сводка»: на столе такой вкладки нет
+  const tab = chosenTab === FEED_TAB && !compact ? 'place' : chosenTab;
+  /** Личные пометки прошлого захода: движок о них не знает, их хранит браузер */
+  const [saved] = useState(() => loadNotes(view.id));
+  const [crossedMotives, setCrossedMotives] = useState<string[]>(saved.crossedMotives);
   const [mode, setMode] = useState<TargetMode>('idle');
   const [questionTarget, setQuestionTarget] = useState<{ citizenId: number; viaDiner: boolean } | null>(null);
   const [accuseOpen, setAccuseOpen] = useState(false);
-  /** Ответы, которым детектив не верит, и свой фильтр таблицы — личные пометки */
-  const [ignoredAnswers, setIgnoredAnswers] = useState<string[]>([]);
-  const [suspectFilter, setSuspectFilter] = useState<SuspectFilter>(EMPTY_FILTER);
+  /** Ответы, которым детектив не верит, и свой фильтр таблицы */
+  const [ignoredAnswers, setIgnoredAnswers] = useState<string[]>(saved.ignoredAnswers);
+  const [suspectFilter, setSuspectFilter] = useState<SuspectFilter>(saved.suspectFilter);
   // после пятого убийства: отсчёт до окна обвинения и возможность вернуться к карте
   const [accuseCountdown, setAccuseCountdown] = useState<number | null>(null);
   const [accuseHidden, setAccuseHidden] = useState(false);
@@ -98,6 +100,13 @@ export function DetectiveScreen({
   // фаза Города
   const [cityMoves, setCityMoves] = useState<Record<number, { x: number; y: number }>>({});
   const [citySelected, setCitySelected] = useState<number | null>(null);
+
+  // пометки переживают обновление страницы и выход в меню, а после финала не нужны
+  const finished = view.phase === 'finished';
+  useEffect(() => {
+    if (finished) dropNotes(view.id);
+    else saveNotes(view.id, { crossedMotives, ignoredAnswers, suspectFilter });
+  }, [view.id, finished, crossedMotives, ignoredAnswers, suspectFilter]);
 
   const car = view.detective;
   const alive = useMemo(() => view.positions.filter(p => !p.isDead), [view.positions]);
@@ -284,6 +293,8 @@ export function DetectiveScreen({
       return;
     }
     setSelected({ x, y });
+    // на телефоне карта и папка района видны вместе: открываем то, что выбрали
+    if (compact) setTab('place');
   };
 
   const handleCitizenClick = async (citizenId: number) => {
@@ -466,7 +477,7 @@ export function DetectiveScreen({
       list.push({
         id: 'setup',
         title: 'Поставьте полицейскую машину',
-        desc: 'Кликните по любому району на карте',
+        desc: 'Нажмите на любой район карты',
         icon: 'move',
         tone: 'primary'
       });
@@ -521,7 +532,7 @@ export function DetectiveScreen({
         list.push({
           id: 'city-move',
           title: `Ваш жетон: «${view.city ? GROUP_LABELS[view.city.group] : ''}»`,
-          desc: 'Кликните жителя группы, затем подсвеченный район. Повторный клик по жителю — отмена',
+          desc: 'Выберите жителя группы, затем подсвеченный район. Повторное нажатие на жителя — отмена',
           icon: 'move',
           img: view.city ? groupArt(view.city.group) : undefined,
           tone: 'plain'
@@ -689,17 +700,12 @@ export function DetectiveScreen({
   // горячие клавиши: цифра запускает действие из списка, Esc снимает выбор цели
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      // справка доступна всегда, даже поверх допроса и обвинения
-      if (e.key === 'F1') {
-        e.preventDefault();
-        setRulesOpen(v => !v);
-        return;
-      }
-      if (rulesOpen) return;
-      if (questionTarget || accuseOpen || view.phase === 'accusation') return;
+      if (isDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (view.phase === 'accusation') return;
       if (e.key === 'Escape') {
         resetModes();
+        setRelocSelected(null);
+        setCitySelected(null);
         return;
       }
       const action = actions.find(a => a.hotkey === e.key && a.tone !== 'disabled' && a.onClick);
@@ -710,91 +716,46 @@ export function DetectiveScreen({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions, questionTarget, accuseOpen, view.phase, rulesOpen]);
+  }, [actions, view.phase]);
 
   // подсказка режима выбора цели
   const modeHint =
     mode === 'police'
-      ? 'Кликните жителя в этом или соседнем районе — на него ляжет жетон слежки.'
+      ? 'Выберите жителя в этом или соседнем районе — на него ляжет жетон слежки.'
       : mode === 'hospital'
-        ? 'Кликните запуганного жителя в этом или соседнем районе.'
+        ? 'Выберите запуганного жителя в этом или соседнем районе.'
         : mode === 'diner'
-          ? 'Кликните незапуганного жителя в соседнем районе.'
+          ? 'Выберите незапуганного жителя в соседнем районе.'
           : mode === 'fire'
             ? 'Выберите группу, затем жителя и соседний район.'
             : null;
 
   return (
     <CitizenIntelProvider value={intelFn}>
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        background: deskBackground('oklch(0.2 0.012 55)', 'oklch(0.165 0.011 55)'),
-        color: P.ink,
-        fontFamily: FONT.sans,
-        overflow: 'hidden'
-      }}
-    >
-      {/* лампа над картой */}
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: -160,
-          width: 1100,
-          height: 620,
-          transform: 'translateX(-50%)',
-          background:
-            'radial-gradient(ellipse 50% 50% at 50% 50%, oklch(0.78 0.07 78 / .17), transparent 70%)',
-          pointerEvents: 'none',
-          animation: 'ck-lamp 6s ease-in-out infinite'
+      <GameLayout
+        bar={{
+          roomCode,
+          phase: view.phase,
+          turnNumber: view.turnNumber,
+          killsCount: view.killsCount,
+          onMenu,
+          traitsOn: traits.reveal,
+          onToggleTraits: traits.toggle
         }}
-      />
-
-      {/* ночью на стол ложится тень жалюзи */}
-      <NightBlinds on={view.phase === 'night'} />
-
-      <TopBar
-        roomCode={roomCode}
-        phase={view.phase}
-        turnNumber={view.turnNumber}
-        killsCount={view.killsCount}
-        onMenu={onMenu}
-        onRules={() => setRulesOpen(true)}
-        traitsOn={traits.reveal}
-        onToggleTraits={traits.toggle}
-      />
-
-      <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} />
-
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          gap: LAYOUT.gap,
-          padding: LAYOUT.pad,
-          position: 'relative',
-          zIndex: 10
+        left={{
+          role: 'detective',
+          phase: view.phase,
+          turnNumber: view.turnNumber,
+          myName,
+          opponentName,
+          opponentConnected,
+          movesLeft: view.phase === 'day' ? view.turn.movesLeft : null,
+          abilitiesLeft: view.phase === 'day' ? view.turn.abilitiesLeft : null,
+          log: view.log
         }}
-      >
-        <LeftColumn
-          role="detective"
-          phase={view.phase}
-          turnNumber={view.turnNumber}
-          myName={myName}
-          opponentName={opponentName}
-          opponentConnected={opponentConnected}
-          movesLeft={view.phase === 'day' ? view.turn.movesLeft : null}
-          abilitiesLeft={view.phase === 'day' ? view.turn.abilitiesLeft : null}
-          log={view.log}
-        />
-
-        <div style={{ flexShrink: 0, display: 'flex', alignItems: 'flex-start' }}>
+        citizens={view.citizens}
+        victims={view.victims}
+        map={
           <GameSheet
             gameId={view.id}
             citizens={view.citizens}
@@ -818,10 +779,9 @@ export function DetectiveScreen({
             onCitizenClick={handleCitizenClick}
             onCitizenInspect={inspectCitizen}
           />
-        </div>
-
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
-          {view.phase === 'accusation' && !forcedAccuseOpen && (
+        }
+        banner={
+          view.phase === 'accusation' && !forcedAccuseOpen ? (
             <div
               style={{
                 flexShrink: 0,
@@ -852,8 +812,8 @@ export function DetectiveScreen({
                 <div
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9.5,
-                    letterSpacing: '0.22em',
+                    fontSize: 11,
+                    letterSpacing: '0.11em',
                     color: 'oklch(0.82 0.1 30)'
                   }}
                 >
@@ -866,32 +826,112 @@ export function DetectiveScreen({
                 </div>
               </div>
             </div>
-          )}
-
-          <CaseTabs
-            tabs={[
-              { id: 'place', label: 'МЕСТО' },
-              { id: 'journal', label: `ЖУРНАЛ · ${suspectCount}` },
-              {
-                id: 'motives',
-                label: `МОТИВЫ · ${view.motiveOptions.length - crossedMotives.length}`
+          ) : null
+        }
+        tabs={[
+          { id: 'place', label: 'МЕСТО' },
+          { id: 'journal', label: `ЖУРНАЛ · ${suspectCount}` },
+          { id: 'motives', label: `МОТИВЫ · ${view.motiveOptions.length - crossedMotives.length}` }
+        ]}
+        tab={tab}
+        onTab={setTab}
+        scrollKey={`${view.phase}-${selected?.x}-${selected?.y}`}
+        footer={
+          <div style={{ flexShrink: 0, display: 'flex', gap: 9 }}>
+            {view.phase === 'relocation' ? (
+              <>
+                <PrimaryButton
+                  label="Подтвердить расселение"
+                  onClick={submitRelocation}
+                  disabled={strandedCitizens.some(p => !relocAssignments[p.citizenId])}
+                />
+                <DangerButton
+                  label="Сбросить"
+                  width={120}
+                  disabled={Object.keys(relocAssignments).length === 0}
+                  onClick={() => {
+                    setRelocAssignments({});
+                    setRelocSelected(null);
+                  }}
+                />
+              </>
+            ) : view.phase === 'city' ? (
+              <>
+                <PrimaryButton
+                  label="Готово"
+                  onClick={submitCityMove}
+                  disabled={!isCityMyTurn || !!view.city?.emptyGroupNotice}
+                />
+                {isCityMyTurn && (
+                  <DangerButton
+                    label="Сбросить"
+                    width={120}
+                    disabled={Object.keys(cityMoves).length === 0}
+                    onClick={() => {
+                      setCityMoves({});
+                      setCitySelected(null);
+                    }}
+                  />
+                )}
+              </>
+            ) : view.phase === 'accusation' ? (
+              <PrimaryButton label="Предъявить обвинение" onClick={openAccusation} />
+            ) : (
+              <>
+                <PrimaryButton
+                  label="Закончить ход"
+                  onClick={() => sendCommand({ type: 'detective:endTurn' })}
+                  disabled={!canAct}
+                />
+                <DangerButton label="Обвинить" onClick={() => setAccuseOpen(true)} disabled={!canAct} />
+              </>
+            )}
+          </div>
+        }
+        overlays={
+          <>
+            <QuestionDialog
+              citizen={questionTarget ? citizenById(questionTarget.citizenId) : null}
+              viaDiner={questionTarget?.viaDiner ?? false}
+              preview={(attribute, value) =>
+                answerPreview(view, ignoredAnswers, suspectFilter, attribute, value)
               }
-            ]}
-            active={tab}
-            onSelect={id => setTab(id as 'place' | 'journal' | 'motives')}
-          />
+              onSubmit={submitQuestion}
+              onClose={() => setQuestionTarget(null)}
+            />
 
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-              marginTop: -12
-            }}
-          >
+            <AccuseDialog
+              open={accuseOpen || forcedAccuseOpen}
+              forced={view.phase === 'accusation'}
+              citizens={view.citizens.filter(c => {
+                const pos = posOf(c.id);
+                return pos && !pos.isDead;
+              })}
+              positions={view.positions}
+              policeTokens={view.policeTokens}
+              policeAnswers={view.policeAnswers}
+              suspectIds={deduction.suspectIds}
+              onPoliceQuestion={citizenId => void sendCommand({ type: 'detective:policeQuestion', citizenId })}
+              allCitizens={view.citizens}
+              victims={view.victims}
+              motiveOptions={view.motiveOptions}
+              crossedMotives={crossedMotives}
+              journal={<Journal {...journalProps} />}
+              onSubmit={(job, motiveId) => {
+                void sendCommand({ type: 'detective:accuse', job, motiveId });
+                setAccuseOpen(false);
+              }}
+              onClose={() => {
+                // после пятого убийства это «к карте»: обвинение остаётся обязательным
+                if (view.phase === 'accusation') setAccuseHidden(true);
+                setAccuseOpen(false);
+              }}
+            />
+
+            <AnswerSlip view={view} />
+          </>
+        }
+      >
             {tab === 'journal' ? (
               <div
                 style={{
@@ -909,8 +949,8 @@ export function DetectiveScreen({
                   <div
                     style={{
                       fontFamily: FONT.mono,
-                      fontSize: 9.5,
-                      letterSpacing: '0.24em',
+                      fontSize: 11,
+                      letterSpacing: '0.13em',
                       color: P.gold,
                       marginBottom: 9
                     }}
@@ -970,8 +1010,8 @@ export function DetectiveScreen({
                         background: 'oklch(0.26 0.014 55)',
                         color: 'oklch(0.9 0.012 80)',
                         fontFamily: FONT.mono,
-                        fontSize: 10,
-                        letterSpacing: '0.1em',
+                        fontSize: 11,
+                        letterSpacing: '0.04em',
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1013,8 +1053,8 @@ export function DetectiveScreen({
                           background: 'oklch(0.26 0.014 55)',
                           color: 'oklch(0.9 0.012 80)',
                           fontFamily: FONT.mono,
-                          fontSize: 10,
-                          letterSpacing: '0.1em',
+                          fontSize: 11,
+                          letterSpacing: '0.04em',
                           cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -1034,8 +1074,8 @@ export function DetectiveScreen({
             {tab === 'place' && view.phase === 'relocation' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <HintBox>
-                  Кликните жителя, затем подсвеченный район. Расселённого можно выбрать снова и
-                  переназначить; повторный клик по выбранному жителю отменяет назначение.
+                  Выберите жителя, затем подсвеченный район. Расселённого можно выбрать снова и
+                  переназначить; повторное нажатие на выбранного жителя отменяет назначение.
                 </HintBox>
                 {strandedCitizens.map(p => {
                   const assigned = relocAssignments[p.citizenId];
@@ -1057,8 +1097,8 @@ export function DetectiveScreen({
                       <span
                         style={{
                           fontFamily: FONT.mono,
-                          fontSize: 10,
-                          letterSpacing: '0.12em',
+                          fontSize: 11,
+                          letterSpacing: '0.05em',
                           color: assigned ? P.gold : 'oklch(0.6 0.014 80)'
                         }}
                       >
@@ -1106,99 +1146,7 @@ export function DetectiveScreen({
                 victims={view.victims}
               />
             )}
-          </div>
-
-          {/* главные кнопки хода */}
-          <div style={{ flexShrink: 0, display: 'flex', gap: 9 }}>
-            {view.phase === 'relocation' ? (
-              <>
-                <PrimaryButton
-                  label="Подтвердить расселение"
-                  onClick={submitRelocation}
-                  disabled={strandedCitizens.some(p => !relocAssignments[p.citizenId])}
-                />
-                <DangerButton
-                  label="Сбросить"
-                  width={120}
-                  disabled={Object.keys(relocAssignments).length === 0}
-                  onClick={() => {
-                    setRelocAssignments({});
-                    setRelocSelected(null);
-                  }}
-                />
-              </>
-            ) : view.phase === 'city' ? (
-              <>
-                <PrimaryButton
-                  label="Готово"
-                  onClick={submitCityMove}
-                  disabled={!isCityMyTurn || !!view.city?.emptyGroupNotice}
-                />
-                {isCityMyTurn && (
-                  <DangerButton
-                    label="Сбросить"
-                    width={120}
-                    disabled={Object.keys(cityMoves).length === 0}
-                    onClick={() => {
-                      setCityMoves({});
-                      setCitySelected(null);
-                    }}
-                  />
-                )}
-              </>
-            ) : view.phase === 'accusation' ? (
-              <PrimaryButton label="Предъявить обвинение" onClick={openAccusation} />
-            ) : (
-              <>
-                <PrimaryButton
-                  label="Закончить ход"
-                  onClick={() => sendCommand({ type: 'detective:endTurn' })}
-                  disabled={!canAct}
-                />
-                <DangerButton label="Обвинить" onClick={() => setAccuseOpen(true)} disabled={!canAct} />
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <QuestionDialog
-        citizen={questionTarget ? citizenById(questionTarget.citizenId) : null}
-        viaDiner={questionTarget?.viaDiner ?? false}
-        onSubmit={submitQuestion}
-        onClose={() => setQuestionTarget(null)}
-      />
-
-      <AccuseDialog
-        open={accuseOpen || forcedAccuseOpen}
-        forced={view.phase === 'accusation'}
-        citizens={view.citizens.filter(c => {
-          const pos = posOf(c.id);
-          return pos && !pos.isDead;
-        })}
-        positions={view.positions}
-        policeTokens={view.policeTokens}
-        policeAnswers={view.policeAnswers}
-        suspectIds={deduction.suspectIds}
-        onPoliceQuestion={citizenId => void sendCommand({ type: 'detective:policeQuestion', citizenId })}
-        allCitizens={view.citizens}
-        victims={view.victims}
-        motiveOptions={view.motiveOptions}
-        crossedMotives={crossedMotives}
-        journal={<Journal {...journalProps} />}
-        onSubmit={(job, motiveId) => {
-          void sendCommand({ type: 'detective:accuse', job, motiveId });
-          setAccuseOpen(false);
-        }}
-        onClose={() => {
-          // после пятого убийства это «к карте»: обвинение остаётся обязательным
-          if (view.phase === 'accusation') setAccuseHidden(true);
-          setAccuseOpen(false);
-        }}
-      />
-
-      <AnswerSlip view={view} />
-    </div>
+      </GameLayout>
     </CitizenIntelProvider>
   );
 }

@@ -50,6 +50,19 @@ h3 {
   margin: 0;
 }
 
+/* Фокус с клавиатуры: золото на тёмном столе, синие чернила на бумажной карте.
+   Мышью и пальцем рамка не появляется */
+:focus-visible {
+  outline: 2px solid oklch(0.8 0.12 80);
+  outline-offset: 2px;
+}
+[data-district]:focus-visible {
+  outline: 4px solid oklch(0.42 0.14 255);
+}
+[role='dialog']:focus-visible {
+  outline: none;
+}
+
 /* Полоса прокрутки в тон столу */
 ::-webkit-scrollbar {
   width: 10px;
@@ -157,11 +170,11 @@ h3 {
 @keyframes ck-slip {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px) rotate(-3deg);
+    transform: translateY(-14px) rotate(-3deg);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) rotate(-0.8deg);
+    transform: rotate(-0.8deg);
   }
 }
 

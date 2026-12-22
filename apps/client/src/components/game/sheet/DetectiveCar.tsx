@@ -11,10 +11,13 @@ const CELL = LAYOUT.city / 4;
 export function DetectiveCar({
   district,
   /** В районе лежит карточка места преступления — фишка встаёт рядом с ней, над жетонами */
-  withCrime
+  withCrime,
+  /** Справа стоит здание с подписью — фишка сдвигается влево */
+  withBuilding
 }: {
   district: { x: number; y: number } | null;
   withCrime: boolean;
+  withBuilding: boolean;
 }) {
   // игрушечная машинка смотрит влево; поехала вправо — разворачиваем её по ходу
   const prev = useRef<{ x: number; faceRight: boolean } | null>(null);
@@ -47,7 +50,11 @@ export function DetectiveCar({
           left: '50%',
           top: '50%',
           // на месте преступления — справа от карточки в верхней полосе, жетоны внизу остаются открыты
-          transform: withCrime ? 'translate(calc(-50% + 46px), calc(-50% - 26px))' : 'translate(-50%, -50%)',
+          transform: withCrime
+            ? 'translate(calc(-50% + 46px), calc(-50% - 26px))'
+            : withBuilding
+              ? 'translate(calc(-50% - 36px), calc(-50% - 6px))'
+              : 'translate(-50%, -50%)',
           transition: 'transform .42s ease-in-out'
         }}
       >

@@ -14,15 +14,16 @@ import { PhaseCut } from '@/components/game/PhaseCut';
 import { useGameAudio } from '@/hooks/useGameAudio';
 
 export function GamePage() {
+  const { roomCode } = useParams({ from: '/game/$roomCode' });
   return (
     <Stage>
-      <GameContent />
+      {/* другой код в адресе — другая партия: состояние экрана начинается заново */}
+      <GameContent key={roomCode} roomCode={roomCode} />
     </Stage>
   );
 }
 
-function GameContent() {
-  const { roomCode } = useParams({ from: '/game/$roomCode' });
+function GameContent({ roomCode }: { roomCode: string }) {
   const room = useGameRoom(roomCode);
   const navigate = useNavigate();
   const toMenu = () => navigate({ to: '/' });

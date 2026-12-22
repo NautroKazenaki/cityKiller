@@ -8,3 +8,5 @@ export * as killerBot from './bot/killer';
 export * as detectiveBot from './bot/detective';
 export { decideBotCommand } from './bot/decide';
 export { CITIZEN_GROUPS, GROUP_TITLES, getGroupForJob } from './data/groups';
+export { DISTRICT_NAMES, districtCode, districtLabel } from './data/districts';
+export { questionText } from './data/questions';

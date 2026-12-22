@@ -24,15 +24,15 @@ export function MotivesPanel({ motiveOptions, crossed, onToggle, compact }: Moti
       {!compact && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span
-            style={{ fontFamily: FONT.mono, fontSize: 9.5, letterSpacing: '0.24em', color: P.gold }}
+            style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.13em', color: P.gold }}
           >
             МОТИВ УБИЙЦЫ · ОДИН ИЗ ЭТИХ
           </span>
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 9,
-              letterSpacing: '0.14em',
+              fontSize: 11,
+              letterSpacing: '0.01em',
               padding: '3px 7px',
               borderRadius: 2,
               background: 'oklch(0.28 0.015 55)',

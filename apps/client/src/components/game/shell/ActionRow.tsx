@@ -1,6 +1,7 @@
 import { FONT } from '@/design/tokens';
 import { Icon } from '../sheet/Icon';
 import type { IconName } from '@/design/tokens';
+import { useStage } from '@/hooks/useStage';
 
 export type ActionTone = 'primary' | 'plain' | 'police' | 'disabled';
 
@@ -68,9 +69,10 @@ const TONES: Record<
     bg: 'transparent',
     shadow: 'none',
     cursor: 'not-allowed',
-    iconFg: 'oklch(0.42 0.014 80)',
-    titleFg: 'oklch(0.48 0.014 80)',
-    descFg: 'oklch(0.4 0.014 80)',
+    // причина, по которой действие недоступно, должна читаться
+    iconFg: 'oklch(0.5 0.014 80)',
+    titleFg: 'oklch(0.6 0.014 80)',
+    descFg: 'oklch(0.58 0.014 80)',
     keyBg: 'transparent',
     keyFg: 'oklch(0.36 0.014 80)'
   }
@@ -126,7 +128,7 @@ export function ActionRow({ action }: { action: ActionSpec }) {
           style={{
             display: 'block',
             fontFamily: FONT.mono,
-            fontSize: 10,
+            fontSize: 11,
             color: t.descFg,
             marginTop: 2
           }}
@@ -138,7 +140,7 @@ export function ActionRow({ action }: { action: ActionSpec }) {
         <span
           style={{
             fontFamily: FONT.mono,
-            fontSize: 10,
+            fontSize: 11,
             padding: '3px 6px',
             borderRadius: 2,
             background: t.keyBg,
@@ -165,6 +167,7 @@ export function PrimaryButton({
   disabled?: boolean;
   width?: number | string;
 }) {
+  const tight = useStage().portrait && label.length > 14;
   return (
     <button
       onClick={onClick}
@@ -180,10 +183,10 @@ export function PrimaryButton({
           : 'linear-gradient(180deg, oklch(0.76 0.12 78), oklch(0.66 0.12 76))',
         color: disabled ? 'oklch(0.5 0.014 80)' : 'oklch(0.2 0.05 60)',
         fontFamily: FONT.display,
-        fontSize: 22,
+        fontSize: tight ? 16 : 22,
         fontWeight: 800,
         textTransform: 'uppercase',
-        letterSpacing: '0.09em',
+        letterSpacing: tight ? '0.03em' : '0.09em',
         cursor: disabled ? 'not-allowed' : 'pointer',
         boxShadow: disabled
           ? 'none'

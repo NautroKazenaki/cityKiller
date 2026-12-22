@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useDialog } from '@/hooks/useDialog';
 import { FONT, P, SHADOW } from '@/design/tokens';
 import { Rules } from './Rules';
 
@@ -12,14 +12,7 @@ interface RulesSheetProps {
  * чем угодно — Esc, кликом мимо, крестиком. Партия за ней остаётся видимой.
  */
 export function RulesSheet({ open, onClose }: RulesSheetProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const box = useDialog<HTMLElement>(open, onClose);
 
   if (!open) return null;
 
@@ -30,6 +23,10 @@ export function RulesSheet({ open, onClose }: RulesSheetProps) {
         style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'oklch(0.12 0.01 55 / .38)' }}
       />
       <aside
+        ref={box}
+        role="dialog"
+        aria-label="Правила"
+        tabIndex={-1}
         style={{
           position: 'fixed',
           top: 0,
@@ -61,8 +58,8 @@ export function RulesSheet({ open, onClose }: RulesSheetProps) {
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 10,
-              letterSpacing: '0.26em',
+              fontSize: 11,
+              letterSpacing: '0.18em',
               color: 'oklch(0.62 0.014 80)'
             }}
           >

@@ -180,23 +180,25 @@ export class RoomsService implements OnModuleInit {
     return this.rooms.get(roomCode.toUpperCase());
   }
 
-  findRoomBySocket(socketId: string): { room: Room; role: PlayerRole } | null {
+  /**
+   * Сокет отключился или ушёл в другую комнату (current): в остальных комнатах
+   * он больше не на месте. Клиент держит один сокет на все партии, поэтому без
+   * этого в новую игру приходили бы состояния старой, а обрыв связи замечала бы
+   * только первая комната. Возвращает комнаты, где что-то изменилось.
+   */
+  releaseSocket(socketId: string, current?: Room): Room[] {
+    const left: Room[] = [];
     for (const room of this.rooms.values()) {
+      if (room === current) continue;
       for (const role of ['detective', 'killer'] as PlayerRole[]) {
-        if (room.players[role]?.socketId === socketId) {
-          return { room, role };
+        const slot = room.players[role];
+        if (slot?.socketId === socketId) {
+          slot.socketId = null;
+          left.push(room);
         }
       }
     }
-    return null;
-  }
-
-  markDisconnected(socketId: string): { room: Room; role: PlayerRole } | null {
-    const found = this.findRoomBySocket(socketId);
-    if (found) {
-      found.room.players[found.role]!.socketId = null;
-    }
-    return found;
+    return left;
   }
 
   viewFor(room: Room, role: PlayerRole): GameView | null {

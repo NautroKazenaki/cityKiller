@@ -2,7 +2,9 @@ import type { GamePhase } from '@citykiller/shared';
 import { toggleMuted, useSoundSettings } from '@/lib/sound';
 import { togglePhaseCuts, usePrefs } from '@/lib/prefs';
 import { KILLS_TO_WIN } from '@citykiller/shared';
-import { FONT, P } from '@/design/tokens';
+import { FONT, LAYOUT, P } from '@/design/tokens';
+import { useStage } from '@/hooks/useStage';
+import { phaseLabel } from '@/lib/phases';
 
 const PHASES: Array<{ key: GamePhase; label: string }> = [
   { key: 'setup', label: 'РАССТАНОВКА' },
@@ -26,7 +28,31 @@ const BAR_BUTTON: React.CSSProperties = {
   cursor: 'pointer'
 };
 
-interface TopBarProps {
+const COMPACT_BUTTON: React.CSSProperties = {
+  width: 38,
+  height: 38,
+  flexShrink: 0,
+  padding: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: 4,
+  border: '1px solid oklch(0.3 0.015 55)',
+  background: 'transparent',
+  color: 'oklch(0.78 0.014 80)',
+  cursor: 'pointer'
+};
+
+/** Свой набор глифов: сетка 24, штрих 2 */
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
+    </svg>
+  );
+}
+
+export interface TopBarProps {
   roomCode: string;
   phase: GamePhase;
   turnNumber: number;
@@ -36,6 +62,9 @@ interface TopBarProps {
   /** Признаки на всех жетонах: включено ли сейчас и переключатель */
   traitsOn?: boolean;
   onToggleTraits?: () => void;
+  /** Экономика хода детектива: на телефоне левой колонки нет, цифры живут в шапке */
+  movesLeft?: number | null;
+  abilitiesLeft?: number | null;
 }
 
 /** Фазовая лента вместо бейджа: игрок видит весь круг хода и текущую позицию в нём. */
@@ -47,8 +76,85 @@ export function TopBar({
   onMenu,
   onRules,
   traitsOn = false,
-  onToggleTraits
+  onToggleTraits,
+  movesLeft = null,
+  abilitiesLeft = null
 }: TopBarProps) {
+  const { compact } = useStage();
+
+  if (compact) {
+    const chip = (label: string, left: number) => (
+      <span
+        key={label}
+        title={`Осталось: ${label.toLowerCase()}`}
+        style={{ fontFamily: FONT.mono, fontSize: 11, color: left > 0 ? P.gold : 'oklch(0.55 0.014 80)' }}
+      >
+        {label} {left}
+      </span>
+    );
+    return (
+      <header
+        style={{
+          height: LAYOUT.compactBar,
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 9,
+          padding: '0 8px 0 11px',
+          borderBottom: '1px solid oklch(0.29 0.015 55)',
+          background: 'oklch(0.175 0.011 55)',
+          position: 'relative',
+          zIndex: 20
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+          <div
+            style={{
+              fontFamily: FONT.display,
+              fontSize: 19,
+              fontWeight: 800,
+              lineHeight: 1,
+              letterSpacing: '0.03em',
+              whiteSpace: 'nowrap',
+              color: P.gold
+            }}
+          >
+            {phaseLabel(phase, turnNumber)}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2, whiteSpace: 'nowrap' }}>
+            <span style={{ fontFamily: FONT.mono, fontSize: 11, color: P.blood, fontWeight: 600 }}>
+              ЖЕРТВ {killsCount}/{KILLS_TO_WIN}
+            </span>
+            {movesLeft !== null && chip('ХОДЫ', movesLeft)}
+            {abilitiesLeft !== null && chip('ВОЗМ.', abilitiesLeft)}
+          </div>
+        </div>
+        {onToggleTraits && (
+          <button
+            onClick={onToggleTraits}
+            aria-pressed={traitsOn}
+            aria-label="Признаки всех жителей на карте"
+            style={{
+              ...COMPACT_BUTTON,
+              border: `1px solid ${traitsOn ? 'oklch(0.5 0.1 76)' : 'oklch(0.3 0.015 55)'}`,
+              background: traitsOn ? 'oklch(0.3 0.05 78)' : 'transparent',
+              color: traitsOn ? 'oklch(0.92 0.05 82)' : 'oklch(0.78 0.014 80)'
+            }}
+          >
+            {/* человек и строки признаков */}
+            <Glyph d="M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 2.5-6 6-6s6 2 6 6M17 7h5M17 12h5M17 17h5" />
+          </button>
+        )}
+        <SoundButton compact />
+        <button onClick={onRules} aria-label="Правила" style={COMPACT_BUTTON}>
+          <Glyph d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14" />
+        </button>
+        <button onClick={onMenu} aria-label="В меню" style={COMPACT_BUTTON}>
+          <Glyph d="M4 7h16M4 12h16M4 17h16" />
+        </button>
+      </header>
+    );
+  }
   return (
     <header
       style={{
@@ -248,16 +354,17 @@ function CutsButton() {
 }
 
 /** Звук: один переключатель, состояние живёт между партиями */
-function SoundButton() {
+function SoundButton({ compact = false }: { compact?: boolean }) {
   const { muted } = useSoundSettings();
   return (
     <button
       onClick={toggleMuted}
       title={muted ? 'Включить звук' : 'Выключить звук'}
       aria-label={muted ? 'Включить звук' : 'Выключить звук'}
+      aria-pressed={!muted}
       style={{
-        ...BAR_BUTTON,
-        width: 34,
+        ...(compact ? COMPACT_BUTTON : BAR_BUTTON),
+        width: compact ? 38 : 34,
         padding: 0,
         display: 'flex',
         alignItems: 'center',

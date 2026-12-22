@@ -6,6 +6,7 @@ import type {
   QuestionValue
 } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
+import { useStage } from '@/hooks/useStage';
 import { GROUP_CHIT, groupRing } from '@/design/city';
 import { HEIGHT_SHORT } from '@/lib/labels';
 import {
@@ -82,6 +83,7 @@ export function SuspectsSheet({
   onFilterChange
 }: SuspectsSheetProps) {
   const { activeAnswers, conflicts, suspectIds } = deduction;
+  const { compact } = useStage();
   const asked = new Set(activeAnswers.map(a => a.attribute));
   const filtering = !isFilterEmpty(filter);
   const presentGroups = [...new Set(citizens.map(c => c.group))];
@@ -97,8 +99,8 @@ export function SuspectsSheet({
         textAlign: 'left',
         padding: '0 6px 6px 0',
         fontFamily: FONT.mono,
-        fontSize: 9.5,
-        letterSpacing: '0.14em',
+        fontSize: 11,
+        letterSpacing: '0.04em',
         fontWeight: 400,
         color: attr && (asked.has(attr) || filter[attr].length > 0) ? P.gold : 'oklch(0.58 0.014 80)',
         whiteSpace: 'nowrap'
@@ -115,15 +117,15 @@ export function SuspectsSheet({
         key={`${key}-${value}`}
         onClick={() => onFilterChange(toggleFilterValue(filter, key, value))}
         style={{
-          height: 24,
-          padding: '0 8px',
+          height: compact ? 32 : 24,
+          padding: compact ? '0 11px' : '0 8px',
           borderRadius: 3,
           border: `1px solid ${on ? 'oklch(0.55 0.11 78)' : 'oklch(0.34 0.015 55)'}`,
           background: on ? 'oklch(0.34 0.06 78)' : 'oklch(0.25 0.013 55)',
           color: on ? 'oklch(0.94 0.06 85)' : 'oklch(0.74 0.014 80)',
           fontFamily: FONT.mono,
-          fontSize: 10,
-          letterSpacing: '0.06em',
+          fontSize: 11,
+          letterSpacing: 0,
           cursor: 'pointer',
           display: 'inline-flex',
           alignItems: 'center',
@@ -139,15 +141,15 @@ export function SuspectsSheet({
   };
 
   const filterRow = (title: string, chips: React.ReactNode) => (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+    <div key={title} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
       <span
         style={{
           width: 52,
           flexShrink: 0,
           paddingTop: 6,
           fontFamily: FONT.mono,
-          fontSize: 9,
-          letterSpacing: '0.14em',
+          fontSize: 11,
+          letterSpacing: '0.01em',
           color: 'oklch(0.58 0.014 80)'
         }}
       >
@@ -160,14 +162,14 @@ export function SuspectsSheet({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontFamily: FONT.mono, fontSize: 9.5, letterSpacing: '0.24em', color: P.gold }}>
+        <span style={{ fontFamily: FONT.mono, fontSize: 11, letterSpacing: '0.13em', color: P.gold }}>
           ТАБЛИЦА ДЕДУКЦИИ
         </span>
         <span
           style={{
             fontFamily: FONT.mono,
-            fontSize: 9,
-            letterSpacing: '0.14em',
+            fontSize: 11,
+            letterSpacing: '0.01em',
             padding: '3px 7px',
             borderRadius: 2,
             background: suspectIds.size === 0 ? 'oklch(0.3 0.06 27)' : 'oklch(0.28 0.015 55)',
@@ -212,8 +214,8 @@ export function SuspectsSheet({
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 9,
-              letterSpacing: '0.2em',
+              fontSize: 11,
+              letterSpacing: '0.05em',
               color: 'oklch(0.66 0.014 80)'
             }}
           >
@@ -227,8 +229,8 @@ export function SuspectsSheet({
                 background: 'transparent',
                 color: P.gold,
                 fontFamily: FONT.mono,
-                fontSize: 9.5,
-                letterSpacing: '0.14em',
+                fontSize: 11,
+                letterSpacing: '0.04em',
                 cursor: 'pointer',
                 padding: 0
               }}

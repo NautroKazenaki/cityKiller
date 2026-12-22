@@ -87,24 +87,9 @@ export const ATTRIBUTE_VALUES: Record<QuestionAttribute, Array<{ value: Question
   ]
 };
 
-/** Имя квартала в стиле «A1» (колонка-буква, ряд-число) */
-export function districtName(x: number, y: number): string {
-  return `${String.fromCharCode(65 + x)}${y + 1}`;
-}
+/** Имя квартала в стиле «A1» и текст вопроса — общие с движком, он пишет ими сводку */
+export { districtCode as districtName, questionText } from '@citykiller/shared';
 
 export function valueLabel(attribute: QuestionAttribute, value: QuestionValue): string {
   return ATTRIBUTE_VALUES[attribute].find(v => v.value === value)?.label ?? String(value);
-}
-
-export function questionText(attribute: QuestionAttribute, value: QuestionValue): string {
-  switch (attribute) {
-    case 'sex':
-      return `Убийца ${value === 'male' ? 'мужского' : 'женского'} пола?`;
-    case 'age':
-      return `Убийце ${value} лет?`;
-    case 'size':
-      return `У убийцы телосложение ${value}?`;
-    case 'height':
-      return `Убийца ${valueLabel('height', value)} по росту?`;
-  }
 }

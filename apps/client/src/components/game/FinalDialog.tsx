@@ -3,6 +3,8 @@ import { FONT, SHADOW } from '@/design/tokens';
 import { Portrait } from './Portrait';
 import { paperGrain } from '@/design/textures';
 import { STAMP, inkGrunge } from '@/design/stampArt';
+import { useDialog } from '@/hooks/useDialog';
+import { useStage } from '@/hooks/useStage';
 
 export interface FinalRow {
   label: string;
@@ -49,8 +51,8 @@ function VerdictLine({ row }: { row: VerdictRow }) {
       <span
         style={{
           fontFamily: FONT.mono,
-          fontSize: 9.5,
-          letterSpacing: '0.18em',
+          fontSize: 11,
+          letterSpacing: '0.07em',
           color: 'oklch(0.48 0.03 50)'
         }}
       >
@@ -73,8 +75,8 @@ function VerdictLine({ row }: { row: VerdictRow }) {
             display: 'inline-block',
             marginLeft: 6,
             fontFamily: FONT.mono,
-            fontSize: 9,
-            letterSpacing: '0.12em',
+            fontSize: 11,
+            letterSpacing: 0,
             textDecoration: 'none'
           }}
         >
@@ -160,8 +162,8 @@ function Mugshot({ citizen, roomCode }: { citizen: Citizen; roomCode: string }) 
         <div
           style={{
             fontFamily: FONT.mono,
-            fontSize: 7.5,
-            letterSpacing: '0.16em',
+            fontSize: 11,
+            letterSpacing: 0,
             color: 'oklch(0.75 0.01 80)'
           }}
         >
@@ -186,8 +188,8 @@ function Mugshot({ citizen, roomCode }: { citizen: Citizen; roomCode: string }) 
       <div
         style={{
           fontFamily: FONT.mono,
-          fontSize: 8,
-          letterSpacing: '0.18em',
+          fontSize: 11,
+          letterSpacing: 0,
           color: 'oklch(0.45 0.02 60)',
           textAlign: 'center',
           padding: '5px 0 6px'
@@ -214,7 +216,10 @@ export function FinalDialog({
   killer,
   onMenu
 }: FinalDialogProps) {
+  const { compact, width } = useStage();
+  const box = useDialog<HTMLDivElement>(open);
   if (!open) return null;
+  const narrow = compact && width < 560;
 
   const stampInk = solved ? 'oklch(0.42 0.14 150)' : 'oklch(0.45 0.17 27)';
 
@@ -227,21 +232,27 @@ export function FinalDialog({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 24,
+        padding: compact ? 8 : 24,
         background: 'oklch(0.12 0.01 55 / .86)',
         backdropFilter: 'blur(3px)'
       }}
     >
       <div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-label={solved ? 'Дело раскрыто' : 'Убийца ушёл'}
+        tabIndex={-1}
         style={{
           position: 'relative',
           width: '100%',
           maxWidth: verdict && verdict.length > 0 ? 600 : killer ? 540 : 460,
-          maxHeight: 'calc(var(--stage-h, 100vh) - 48px)',
+          maxHeight: `calc(var(--stage-h, 100vh) - ${compact ? 16 : 48}px)`,
+          overflowX: 'hidden',
           overflowY: 'auto',
           background: 'oklch(0.91 0.024 84)',
           borderRadius: 2,
-          padding: '30px 28px',
+          padding: narrow ? '20px 16px' : '30px 28px',
           boxSizing: 'border-box',
           boxShadow: '0 26px 54px -16px rgba(0,0,0,.85)'
         }}
@@ -313,8 +324,8 @@ export function FinalDialog({
         <div
           style={{
             fontFamily: FONT.mono,
-            fontSize: 9.5,
-            letterSpacing: '0.28em',
+            fontSize: 11,
+            letterSpacing: '0.16em',
             color: 'oklch(0.45 0.03 50)'
           }}
         >
@@ -326,7 +337,7 @@ export function FinalDialog({
             margin: '12px 0 0',
             maxWidth: 300,
             fontFamily: FONT.display,
-            fontSize: 52,
+            fontSize: narrow ? 40 : 52,
             fontWeight: 800,
             textTransform: 'uppercase',
             lineHeight: 0.9,
@@ -349,8 +360,8 @@ export function FinalDialog({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '84px 1fr 1fr',
-                columnGap: 12,
+                gridTemplateColumns: `${narrow ? 62 : 84}px minmax(0, 1fr) minmax(0, 1fr)`,
+                columnGap: narrow ? 8 : 12,
                 rowGap: 10,
                 alignItems: 'baseline'
               }}
@@ -361,8 +372,8 @@ export function FinalDialog({
                   key={h}
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9,
-                    letterSpacing: '0.18em',
+                    fontSize: 11,
+                    letterSpacing: '0.04em',
                     color: 'oklch(0.48 0.03 50)'
                   }}
                 >
@@ -382,11 +393,11 @@ export function FinalDialog({
             <div key={r.label} style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
               <span
                 style={{
-                  width: 118,
+                  width: narrow ? 92 : 126,
                   flexShrink: 0,
                   fontFamily: FONT.mono,
-                  fontSize: 9.5,
-                  letterSpacing: '0.18em',
+                  fontSize: 11,
+                  letterSpacing: '0.07em',
                   color: 'oklch(0.48 0.03 50)'
                 }}
               >

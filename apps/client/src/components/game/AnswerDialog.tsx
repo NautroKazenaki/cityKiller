@@ -1,8 +1,10 @@
-import type { Citizen, PendingQuestion } from '@citykiller/shared';
+import type { Citizen, KillerView, PendingQuestion } from '@citykiller/shared';
 import { FONT, P, RADIUS, SHADOW } from '@/design/tokens';
+import { useDialog } from '@/hooks/useDialog';
 import { useTypewriter } from '@/hooks/useTypewriter';
+import { EMPTY_FILTER, answerPreview, excludedByAnswers } from '@/lib/deduction';
 import { Portrait } from './Portrait';
-import { GROUP_LABELS, HEIGHT_SHORT } from '@/lib/labels';
+import { GROUP_LABELS, HEIGHT_SHORT, questionText } from '@/lib/labels';
 import { leatherBackground } from '@/design/textures';
 
 interface AnswerDialogProps {
@@ -11,6 +13,8 @@ interface AnswerDialogProps {
   /** Спрашивают самого убийцу (а не помощника) */
   isSelf: boolean;
   text: string;
+  /** Уже данные ответы: с ними новая ложь не должна спорить */
+  view: KillerView;
   onAnswer: (answer: boolean) => void;
 }
 
@@ -18,9 +22,30 @@ interface AnswerDialogProps {
  * Ответ убийцы на допрос. Модалка оправдана: ответ необратим и меняет допросный лист детектива.
  * За обычного жителя движок заставит ответить честно, за себя и группу-помощника — выбор игрока.
  */
-export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: AnswerDialogProps) {
+export function AnswerDialog({ question, citizen, isSelf, text, view, onAnswer }: AnswerDialogProps) {
+  const box = useDialog<HTMLDivElement>(!!question && !!citizen);
   if (!question || !citizen) return null;
   const mayLie = !question.mustBeHonest;
+
+  // что детектив уже слышал о том же признаке и от этого же жителя
+  const heard = view.answers
+    .filter(a => a.attribute === question.attribute || a.citizenId === question.citizenId)
+    .slice(-4)
+    .reverse();
+  const outcome = answerPreview(view, [], EMPTY_FILTER, question.attribute, question.value);
+  const killer = view.citizens.find(c => c.id === view.killer.citizenId)!;
+  const fits = killer[question.attribute] === question.value;
+  const alreadyOut = excludedByAnswers(killer, view.answers);
+  const effect = (answer: boolean): string => {
+    if (answer ? outcome.yesConflicts : outcome.noConflicts) return 'спорит с прежними ответами — выдаст ложь';
+    const left = answer ? outcome.yes : outcome.no;
+    const you = alreadyOut
+      ? 'вы и так вне подозрений'
+      : fits === answer
+        ? 'вы остаётесь под подозрением'
+        : 'отводит подозрение от вас';
+    return `${you} · подозреваемых: ${left}`;
+  };
 
   return (
     <div
@@ -36,14 +61,21 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
       }}
     >
       <div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-label={`Допрос: ${citizen.job}`}
+        tabIndex={-1}
         style={{
           width: 520,
-          maxWidth: 'calc(var(--stage-w, 100vw) - 40px)',
+          maxWidth: 'calc(var(--stage-w, 100vw) - 20px)',
+          maxHeight: 'calc(var(--stage-h, 100vh) - 16px)',
           background: leatherBackground(),
           border: `1px solid ${mayLie ? 'oklch(0.42 0.09 300)' : 'oklch(0.3 0.015 55)'}`,
           borderRadius: RADIUS.panel,
           boxShadow: SHADOW.panel,
-          overflow: 'hidden'
+          overflowX: 'hidden',
+          overflowY: 'auto'
         }}
       >
         <div
@@ -58,8 +90,8 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
           <span
             style={{
               fontFamily: FONT.mono,
-              fontSize: 10,
-              letterSpacing: '0.24em',
+              fontSize: 11,
+              letterSpacing: '0.16em',
               color: 'oklch(0.6 0.014 80)'
             }}
           >
@@ -69,8 +101,8 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
             <span
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 9,
-                letterSpacing: '0.14em',
+                fontSize: 11,
+                letterSpacing: '0.01em',
                 padding: '3px 7px',
                 borderRadius: 2,
                 background: 'oklch(0.28 0.015 55)',
@@ -89,7 +121,7 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
             <div
               style={{
                 fontFamily: FONT.mono,
-                fontSize: 10,
+                fontSize: 11,
                 color: 'oklch(0.62 0.014 80)',
                 marginTop: 3
               }}
@@ -115,6 +147,21 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
           </p>
         </div>
 
+        {heard.length > 0 && (
+          <div style={{ padding: '10px 18px 0' }}>
+            <div style={{ fontSize: 12.5, color: 'oklch(0.66 0.014 80)' }}>Детектив уже слышал:</div>
+            {heard.map(a => (
+              <div
+                key={a.id}
+                style={{ marginTop: 4, fontFamily: FONT.mono, fontSize: 12, lineHeight: 1.45, color: 'oklch(0.82 0.012 80)' }}
+              >
+                {view.citizens.find(c => c.id === a.citizenId)?.job}: «{questionText(a.attribute, a.value)}» —{' '}
+                <b>{a.answer ? 'да' : 'нет'}</b>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {mayLie ? (
             <>
@@ -129,8 +176,8 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
                 <div
                   style={{
                     fontFamily: FONT.mono,
-                    fontSize: 9.5,
-                    letterSpacing: '0.2em',
+                    fontSize: 11,
+                    letterSpacing: '0.09em',
                     color: 'oklch(0.85 0.09 300)'
                   }}
                 >
@@ -141,8 +188,8 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 9 }}>
-                <AnswerButton label="Ответить «Да»" tone="yes" onClick={() => onAnswer(true)} />
-                <AnswerButton label="Ответить «Нет»" tone="no" onClick={() => onAnswer(false)} />
+                <AnswerButton label="Ответить «Да»" note={effect(true)} tone="yes" onClick={() => onAnswer(true)} />
+                <AnswerButton label="Ответить «Нет»" note={effect(false)} tone="no" onClick={() => onAnswer(false)} />
               </div>
             </>
           ) : (
@@ -166,10 +213,13 @@ export function AnswerDialog({ question, citizen, isSelf, text, onAnswer }: Answ
 
 function AnswerButton({
   label,
+  note,
   tone,
   onClick
 }: {
   label: string;
+  /** Чем обернётся ответ, если детектив поверит */
+  note?: string;
   tone: 'yes' | 'no' | 'honest';
   onClick: () => void;
 }) {
@@ -200,7 +250,9 @@ function AnswerButton({
       onClick={onClick}
       style={{
         flex: 1,
-        height: 46,
+        minWidth: 0,
+        minHeight: 46,
+        padding: '8px 10px',
         borderRadius: 4,
         border: look.bd,
         background: look.bg,
@@ -215,6 +267,23 @@ function AnswerButton({
       }}
     >
       {label}
+      {note && (
+        <span
+          style={{
+            display: 'block',
+            marginTop: 4,
+            fontFamily: FONT.sans,
+            fontSize: 12,
+            fontWeight: 400,
+            lineHeight: 1.35,
+            letterSpacing: 0,
+            textTransform: 'none',
+            opacity: 0.9
+          }}
+        >
+          {note}
+        </span>
+      )}
     </button>
   );
 }

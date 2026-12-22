@@ -3,6 +3,7 @@ import type { GamePhase } from '@citykiller/shared';
 import { FONT, P } from '@/design/tokens';
 import { PHASE_ART } from '@/design/sceneArt';
 import { getPrefs, prefersReducedMotion } from '@/lib/prefs';
+import { useStage } from '@/hooks/useStage';
 
 /** Длительность перебивки: 1,2 с на экране (ART_BRIEF 2.3) */
 export const PHASE_CUT_MS = 1200;
@@ -64,6 +65,7 @@ export function PhaseCut({ gameId, phase, turnNumber }: PhaseCutProps) {
     return () => window.clearTimeout(t);
   }, [cut]);
 
+  const { compact, width } = useStage();
   if (!cut) return null;
   const art = PHASE_ART[cut.phase];
   const text = titles(cut.phase, cut.turn);
@@ -117,7 +119,7 @@ export function PhaseCut({ gameId, phase, turnNumber }: PhaseCutProps) {
         <div
           style={{
             fontFamily: FONT.display,
-            fontSize: 112,
+            fontSize: compact ? Math.min(72, width / 6.5) : 112,
             fontWeight: 800,
             lineHeight: 0.9,
             letterSpacing: '0.04em',
@@ -132,7 +134,7 @@ export function PhaseCut({ gameId, phase, turnNumber }: PhaseCutProps) {
           style={{
             fontFamily: FONT.mono,
             fontSize: 13,
-            letterSpacing: '0.38em',
+            letterSpacing: compact ? '0.12em' : '0.38em',
             color: 'oklch(0.78 0.03 80)',
             textShadow: '0 2px 12px rgba(0,0,0,.8)'
           }}
